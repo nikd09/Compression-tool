@@ -40,6 +40,10 @@ CONTRACT_SPECIMEN: tuple[str, ...] = (
     "specimen_id", "label", "material", "source_filename", "source_file",
     "source_format", "source_sha256", "raw_input_path", "displacement_channel",
     "h0_mm", "d0_mm", "temperature_c", "n_points", "notes",
+    # Added in v3 (additive): the material-wide specimen number (S1, S2, ...)
+    # and the specimen's own number in the export. "number" is null in a
+    # record built outside a save (preview).
+    "number", "number_in_file",
 )
 
 CONTRACT_ANALYSIS: tuple[str, ...] = (
@@ -486,6 +490,11 @@ SPECIMEN_FIELDS: tuple[Field, ...] = (
           "Stable identifier derived from the source file's content hash and "
           "the specimen label. Survives a database rebuild."),
     Field("label", "TEXT", "Specimen", "", "Specimen label from the export."),
+    Field("number", "INTEGER", "Specimen number", "",
+          "Number of the specimen within its material (S1, S2, ...), given when "
+          "it was saved and continued across files."),
+    Field("number_in_file", "INTEGER", "Specimen in file", "",
+          "The specimen's own number in the export file."),
     Field("material", "TEXT", "Material", "", "Material name given at ingest."),
     Field("source_filename", "TEXT", "Source file", "",
           "Original filename of the export, e.g. 'Mehrstufiger_....xlsx'. "
@@ -722,6 +731,8 @@ COLUMN_DESCRIPTIONS_DE: dict[str, str] = {
 SPECIMEN_LABELS_DE: dict[str, str] = {
     "specimen_id": "Proben-ID",
     "label": "Probe",
+    "number": "Probennummer",
+    "number_in_file": "Probe in der Datei",
     "material": "Material",
     "source_filename": "Quelldatei",
     "source_file": "Quellpfad (Einlese-Rechner)",
@@ -747,6 +758,9 @@ SPECIMEN_DESCRIPTIONS_DE: dict[str, str] = {
         "Quelldatei und der Probenbezeichnung. Übersteht einen Neuaufbau der "
         "Datenbank.",
     "label": "Probenbezeichnung aus dem Export.",
+    "number": "Nummer der Probe innerhalb ihres Materials (S1, S2, ...), beim "
+              "Speichern vergeben und über Dateien hinweg fortgesetzt.",
+    "number_in_file": "Die eigene Nummer der Probe in der Exportdatei.",
     "material": "Beim Einlesen angegebener Materialname.",
     "source_filename": "Ursprünglicher Dateiname des Exports, z. B. "
         "„Mehrstufiger_....xlsx“. Das ist, was ein Bearbeiter als „welche "

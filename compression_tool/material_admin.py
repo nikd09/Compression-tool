@@ -27,7 +27,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import knowledge_base
+from . import knowledge_base, specimen_numbers
 from .material_export import export_material
 from .material_registry import add_material, remove_material
 from .persistence import Workspace, read_json, slugify, specimen_id, write_json
@@ -100,6 +100,9 @@ def rename_material(ws: Workspace, old: str, new: str) -> dict:
     renamed_specimens = 0
     moved_dirs: list[tuple[Path, Path]] = []
     failed: list[str] = []
+    # Numbers move with the material; merged into an existing material, the
+    # moved specimens get numbers after the target's highest.
+    specimen_numbers.move(ws, old, new)
 
     for run_dir in run_dirs:
         # run.json (the manifest, handled below) and *.curve.json (a
@@ -119,6 +122,10 @@ def rename_material(ws: Workspace, old: str, new: str) -> dict:
                 continue
             spec = payload["specimen"]
             spec["material"] = new
+            if spec.get("number") is not None:
+                spec["number"] = specimen_numbers.lookup(
+                    ws, new, spec.get("source_sha256", ""), spec.get("number_in_file")
+                ) or spec["number"]
             spec["specimen_id"] = specimen_id(
                 spec.get("source_sha256", ""), spec.get("label", ""), new
             )
@@ -237,6 +244,7 @@ def delete_material(ws: Workspace, material: str, *, delete_raw: bool = False) -
         shutil.rmtree(run_dir, ignore_errors=True)
 
     remove_material(ws, material)
+    specimen_numbers.forget(ws, material)
 
     reports_dir = ws.root / "reports"
     slug = slugify(material)

@@ -21,7 +21,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Iterable, Optional, Sequence
 
-from . import audit, curve_cache, diagnostics, excel_export, html_report, knowledge_base
+from . import audit, curve_cache, diagnostics, excel_export, html_report, knowledge_base, specimen_numbers
 from .core import Config, analyse_test, load_tests
 from .material_export import export_material
 from .material_registry import add_material
@@ -404,7 +404,12 @@ def ingest(
             result.skipped.append((Path(path_str).name, "no usable specimen found"))
             continue
 
-        for test in tests:
+        # Material-wide numbers (S1, S2, ...), given once and stored; a
+        # specimen that fails below keeps its number as a gap.
+        numbers = specimen_numbers.assign(
+            ws, material, source["sha256"], [t.number_in_file for t in tests])
+
+        for test, number in zip(tests, numbers):
             try:
                 df = analyse_test(test, cfg)
             except Exception as exc:  # noqa: BLE001 - one degenerate specimen must
@@ -425,6 +430,7 @@ def ingest(
                 workspace=ws,
                 gauge_length_confirmed=gauge_length_confirmed,
             )
+            payload["specimen"]["number"] = number
             stem = _unique_stem(slugify(test.label), used_names)
             paths_written = _write_specimen_artifacts(
                 test, df, payload, run_dir, stem, write_reports=write_reports,
@@ -463,6 +469,7 @@ def ingest(
         {
             "specimen_id": s.specimen_id,
             "label": s.label,
+            "number": s.payload["specimen"].get("number"),
             "n_cycles": s.n_cycles,
             "json": s.json_path.name,
         }

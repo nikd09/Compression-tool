@@ -72,3 +72,31 @@ def short_names(labels: Iterable[str], materials: Iterable[str | None] | None = 
             seen[name] += 1
             out[i] = f"{name} ({seen[name]})"
     return out
+
+
+def specimen_name(spec, with_material: bool = False) -> str:
+    """The name shown for a specimen everywhere: 'S4', or 'SM100CG · S4'
+    where several materials are on screen. Built from the material name and
+    the stored specimen number (specimen_numbers.py), never from the file
+    name. A record saved before numbering existed falls back to a short
+    form of its label until the run is re-analysed."""
+    get = spec.get if hasattr(spec, "get") else (lambda k, d=None: getattr(spec, k, d))
+    material = get("material") or ""
+    number = get("number")
+    try:
+        number = int(number) if number is not None and number == number else None
+    except (TypeError, ValueError):
+        number = None
+    core = f"S{number}" if number is not None else short_name(str(get("label") or ""), material)
+    return f"{material} · {core}" if with_material and material else core
+
+
+def specimen_names(specs: Iterable, with_material: bool = False) -> list[str]:
+    """specimen_name for each, made unique the same way as short_names."""
+    out = [specimen_name(s, with_material) for s in specs]
+    seen: dict[str, int] = {}
+    for i, name in enumerate(out):
+        seen[name] = seen.get(name, 0) + 1
+        if seen[name] > 1:
+            out[i] = f"{name} ({seen[name]})"
+    return out

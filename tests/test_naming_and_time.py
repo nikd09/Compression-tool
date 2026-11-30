@@ -47,8 +47,8 @@ def test_compare_workbook_gives_mean_sd_and_n_per_group_and_step():
         "MaxDisp_mm": [0.1, 0.2, 0.1, 0.2, 0.3],
     })
     groups = [{"name": "G1", "ids": ["a", "b"]}, {"name": "G2", "ids": ["c"]}]
-    data = compare_workbook(df, groups, {"a": "M1 compression test_S1", "b": "M1 compression test_S2",
-                                         "c": "M2_S1"}, {"a": "M1", "b": "M1", "c": "M2"})
+    data = compare_workbook(df, groups, {"a": {"material": "M1", "number": 1, "label": "M1 compression test_S1"}, "b": {"material": "M1", "number": 2, "label": "M1 compression test_S2"},
+                                         "c": {"material": "M2", "number": 1, "label": "M2_S1"}})
     book = load_workbook(io.BytesIO(data))
     assert book.sheetnames == ["Groups", "Stiffness common", "Max displacement"]
 

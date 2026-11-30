@@ -384,6 +384,8 @@ def build_payload(
             "specimen_id": specimen_id(source_sha256, test.label, material),
             "label": test.label,
             "material": material,
+            "number": None,
+            "number_in_file": test.number_in_file,
             # Operator-facing name -- what a human should read as "which file
             # was this". source_file below is the full ingest-time path,
             # which may be a temporary or session-specific location and is
@@ -602,18 +604,19 @@ def write_manifest(
 
 
 def outdated_runs(ws: Workspace) -> list[str]:
-    """Run folders whose results were calculated with an older method than
-    the current one (core.METHOD_VERSION); a run saved before the version was
-    recorded counts as method 1."""
+    """Run folders saved by an older version of the tool: calculated with an
+    older method (core.METHOD_VERSION; a run saved before the version was
+    recorded counts as method 1), or saved before specimens were numbered."""
     out = []
     if not ws.processed.exists():
         return out
     for manifest in sorted(ws.processed.glob("*/run.json")):
         try:
-            version = read_json(manifest).get("method_version", 1)
+            data = read_json(manifest)
         except (OSError, ValueError):
             continue
-        if version < METHOD_VERSION:
+        unnumbered = any(s.get("number") is None for s in data.get("specimens", []))
+        if data.get("method_version", 1) < METHOD_VERSION or unnumbered:
             out.append(manifest.parent.name)
     return out
 

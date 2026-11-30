@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
@@ -13,7 +14,7 @@ from .. import knowledge_base
 from ..curve_cache import curve_cache_path_for, read_curve_cache
 from ..dashboard_data import COMFORTABLE_SPECIMENS, MAX_SPECIMENS, build_dashboard_data
 from ..persistence import Workspace, read_json
-from ..naming import short_names
+from ..naming import specimen_names
 from .common import connect_readonly, dashboard_lang, inject_dashboard_lang
 
 _TEMPLATE_PATH = Path(__file__).parent / "templates" / "results_dashboard.html"
@@ -93,16 +94,19 @@ def render(ws: Workspace) -> None:
         st.info(L("no_material_specimens"))
         return
 
-    # Newest run first, then S1, S2, ... S10 in number order within a run.
+    # Newest run first, then in specimen-number order within a run.
+    num = (pd.to_numeric(specimens["number"], errors="coerce") if "number" in specimens
+           else pd.Series(float("nan"), index=specimens.index))
+    fallback = specimens["label"].astype(str).str.extract(r"(\d+)\s*$")[0].astype(float)
     specimens = specimens.assign(
         _day=specimens["created_utc"].astype(str).str[:10],
-        _num=specimens["label"].astype(str).str.extract(r"(\d+)\s*$")[0].astype(float),
+        _num=num.fillna(fallback),
     ).sort_values(["_day", "_num", "label"], ascending=[False, True, True])
     label_by_id = dict(zip(specimens["specimen_id"], specimens["label"]))
-    # Short names ('Demo-A · S1'): the file part that tells files apart and
-    # the specimen number, without the long words every export repeats.
-    short_by_id = dict(zip(label_by_id, short_names(label_by_id.values(),
-                                                    [material] * len(label_by_id))))
+    # 'S1', 'S2', ...: the material's own numbering; the material is the
+    # heading right above, so it is not repeated here.
+    short_by_id = dict(zip(
+        specimens["specimen_id"], specimen_names(specimens.to_dict("records"))))
     default = list(label_by_id)[:COMFORTABLE_SPECIMENS]
     chosen = st.multiselect(
         L("specimens", n=MAX_SPECIMENS),
@@ -130,15 +134,15 @@ def render(ws: Workspace) -> None:
             # app, most likely straight from Explorer/the share, which
             # only ever touches files, never the index that still points
             # at them. Skip it rather than crash the whole tab; Config's
-            # "Reindex from disk" is what clears the index of it for good.
-            missing_record.append(label_by_id[sid])
+            # "Rebuild sample list" is what clears the index of it for good.
+            missing_record.append(short_by_id[sid])
             continue
         curve_path = curve_cache_path_for(json_path)
         if curve_path.exists():
             curves.append(read_curve_cache(curve_path))
         else:
             curves.append(None)
-            missing_curve.append(label_by_id[sid])
+            missing_curve.append(short_by_id[sid])
 
     if missing_record:
         st.error(L("missing_record", names=", ".join(missing_record)))

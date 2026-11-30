@@ -144,6 +144,9 @@ class TestData:
     # Force in kN, only when the export itself has a force column. Never
     # derived from stress: nothing here computes a force the export lacks.
     force_kn: Optional[np.ndarray] = None
+    # The specimen's own number in the export (testXpert's "Probe" number),
+    # used for the first file of a material; see specimen_numbers.py.
+    number_in_file: Optional[int] = None
 
     @property
     def strain(self) -> Optional[np.ndarray]:
@@ -355,6 +358,7 @@ def load_series_format(path: str, cfg: Config, *, label_stem: Optional[str] = No
         tests.append(
             TestData(
                 label=f"{stem}_S{sid}",
+                number_in_file=_as_int(sid),
                 displacement_mm=disp,
                 stress_mpa=stress,
                 source_file=path,
@@ -414,12 +418,21 @@ def load_single_format(path: str, cfg: Config, *, label_stem: Optional[str] = No
             stress_mpa=stress,
             source_file=path,
             source_format="single",
+            number_in_file=1,
             displacement_channel=channels[d_col],
             h0_mm=cfg.h0_mm,
             notes=notes,
             force_kn=force,
         )
     ]
+
+
+def _as_int(value) -> Optional[int]:
+    try:
+        n = int(float(value))
+    except (TypeError, ValueError):
+        return None
+    return n if n > 0 else None
 
 
 def load_tests(

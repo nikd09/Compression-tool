@@ -16,7 +16,6 @@ from compression_tool import ingest
 from compression_tool.curve_cache import curve_cache_path_for, read_curve_cache
 from compression_tool.dashboard_data import MAX_SPECIMENS, build_dashboard_data
 from compression_tool.persistence import read_json
-from compression_tool.naming import short_name, short_names
 
 
 @pytest.fixture
@@ -39,7 +38,7 @@ def test_single_specimen_gets_its_short_name(one_payload):
     payload, curve = one_payload
     data = build_dashboard_data([payload], [curve])
     label = payload["specimen"]["label"]
-    assert data["specimens"][0]["short"] == short_name(label)
+    assert data["specimens"][0]["short"] == f"S{payload['specimen']['number']}"
     assert data["specimens"][0]["label"] == label
 
 
@@ -84,7 +83,7 @@ def test_four_specimens_get_distinct_short_names(four_payloads):
     data = build_dashboard_data([p for p, _ in four_payloads],
                                 [c for _, c in four_payloads])
     shorts = [s["short"] for s in data["specimens"]]
-    assert shorts == short_names(p["specimen"]["label"] for p, _ in four_payloads)
+    assert shorts == [f"S{p['specimen']['number']}" for p, _ in four_payloads]
     assert len(set(shorts)) == 4
 
 

@@ -288,12 +288,12 @@ _NAV_CSS = """
 
 
 _OUTDATED_T = {
-    "en": "{n} run(s) in this library were calculated with an older method, so "
-          "their numbers do not match newer runs. Go to Config → Maintenance → "
+    "en": "{n} run(s) in this library were saved with an older version of the tool "
+          "(older calculation or specimen names). Go to Config → Maintenance → "
           "Re-analyse all runs once.",
-    "de": "{n} Lauf/Läufe in dieser Bibliothek wurden mit einer älteren Methode "
-          "berechnet, ihre Zahlen passen daher nicht zu neueren Läufen. Einmal "
-          "unter Konfiguration → Wartung → Alle Läufe neu analysieren ausführen.",
+    "de": "{n} Lauf/Läufe in dieser Bibliothek wurden mit einer älteren Version des "
+          "Tools gespeichert (ältere Berechnung oder Probennamen). Einmal unter "
+          "Konfiguration → Wartung → Alle Läufe neu analysieren ausführen.",
 }
 
 

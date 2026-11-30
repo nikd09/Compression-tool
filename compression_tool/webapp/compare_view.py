@@ -18,7 +18,7 @@ from ..curve_cache import curve_cache_path_for, read_curve_cache
 from ..persistence import Workspace
 from ..schema import column_label_de, user_facing_cycle_columns
 from ..compare_export import compare_workbook
-from ..naming import short_name, short_names
+from ..naming import specimen_name, specimen_names
 from .common import CATEGORICAL_LIGHT, connect_readonly, dashboard_lang, dot
 
 MAX_GROUPS = 6  # the categorical palette's practical ceiling for a compare view
@@ -268,7 +268,7 @@ def _curve_rows(
             except (FileNotFoundError, OSError, ValueError):
                 missing.append(str(row["label"]))
                 continue
-            tag = f"{row['material']} · {short_name(str(row['label']), row['material'])}"
+            tag = specimen_name(row, with_material=True)
             for cyc in cache.get("cycles", []):
                 n = int(cyc.get("cycle", 0))
                 lv = level_by_cycle.get((sid, n))
@@ -406,15 +406,19 @@ def render(ws: Workspace) -> None:
         st.info(L("no_specimens"))
         return
 
+    # Material, then S1, S2, ... so pickers list specimens in number order.
+    if "number" in specimens:
+        specimens = specimens.assign(
+            _num=pd.to_numeric(specimens["number"], errors="coerce")
+        ).sort_values(["material", "_num", "label"], na_position="last").drop(columns="_num")
     materials = sorted(specimens["material"].dropna().unique().tolist())
-    label_by_id = dict(zip(specimens["specimen_id"], specimens["label"]))
-    material_by_id = dict(zip(specimens["specimen_id"], specimens["material"]))
     all_ids = list(specimens["specimen_id"])
-    short_by_id = dict(zip(all_ids, short_names((label_by_id[sid] for sid in all_ids),
-                                                (material_by_id.get(sid) for sid in all_ids))))
+    spec_by_id = {r["specimen_id"]: r for r in specimens.to_dict("records")}
+    name_by_id = dict(zip(all_ids, specimen_names(
+        (spec_by_id[sid] for sid in all_ids), with_material=True)))
 
     def option_label(sid: str) -> str:
-        return f"{material_by_id.get(sid, '-')} · {short_by_id[sid]}"
+        return name_by_id[sid]
 
     n_groups = st.number_input(
         L("groups_label"), min_value=1, max_value=MAX_GROUPS,
@@ -598,7 +602,7 @@ def render(ws: Workspace) -> None:
     )
     st.download_button(
         L("download_xlsx"),
-        data=compare_workbook(df, groups, label_by_id, material_by_id, lang),
+        data=compare_workbook(df, groups, spec_by_id, lang),
         file_name="comparison_de.xlsx" if lang == "de" else "comparison.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         help=L("download_help"), icon=":material/download:",

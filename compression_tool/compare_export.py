@@ -10,7 +10,7 @@ import pandas as pd
 import xlsxwriter
 
 from .excel_export import _col_label, excel_cycle_columns
-from .naming import short_names
+from .naming import specimen_name
 
 _T = {
     "groups_sheet": {"en": "Groups", "de": "Gruppen"},
@@ -57,11 +57,11 @@ def _stats(df: pd.DataFrame, ids: Sequence[str], key: str) -> pd.DataFrame:
 
 
 def compare_workbook(
-    df: pd.DataFrame, groups: Sequence[dict], label_by_id: dict, material_by_id: dict,
-    lang: str = "en",
+    df: pd.DataFrame, groups: Sequence[dict], spec_by_id: dict, lang: str = "en",
 ) -> bytes:
     """`df`: the cycle rows of every specimen in the groups, with a
-    StressLevel_MPa column. `groups`: [{"name": ..., "ids": [...]}, ...]."""
+    StressLevel_MPa column. `groups`: [{"name": ..., "ids": [...]}, ...].
+    `spec_by_id`: specimen id -> its material, number and label."""
     t = lambda k: _T[k][lang]  # noqa: E731
     has_strain = "PermDef_cumulative_pct" in df.columns and df["PermDef_cumulative_pct"].notna().any()
     cols = [c for c in excel_cycle_columns(bool(has_strain))
@@ -83,16 +83,14 @@ def compare_workbook(
     sheet.set_row(1, 48)
     for i, h in enumerate((t("group"), t("material"), t("specimen"), t("full_name"))):
         sheet.write(3, i, h, head)
-    all_ids = list(dict.fromkeys(sid for g in groups for sid in g["ids"]))
-    short = dict(zip(all_ids, short_names((label_by_id.get(s, s) for s in all_ids),
-                                          (material_by_id.get(s) for s in all_ids))))
     r = 4
     for g in groups:
         for sid in g["ids"]:
             sheet.write(r, 0, g["name"])
-            sheet.write(r, 1, str(material_by_id.get(sid, "")))
-            sheet.write(r, 2, short[sid])
-            sheet.write(r, 3, str(label_by_id.get(sid, sid)))
+            spec = spec_by_id.get(sid, {})
+            sheet.write(r, 1, str(spec.get("material") or ""))
+            sheet.write(r, 2, specimen_name(spec))
+            sheet.write(r, 3, str(spec.get("label") or sid))
             r += 1
     sheet.set_column(0, 1, 22)
     sheet.set_column(2, 2, 26)

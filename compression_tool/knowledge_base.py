@@ -120,6 +120,12 @@ def _check_schema_version(conn: sqlite3.Connection) -> None:
 
 def ensure_schema(conn: sqlite3.Connection) -> None:
     conn.execute(specimens_ddl())
+    # Fields added to the record later (additive, same schema version) are
+    # added to an existing index in place, so nobody has to rebuild it.
+    have = {row[1] for row in conn.execute('PRAGMA table_info("specimens")')}
+    for f in SPECIMEN_FIELDS:
+        if f.key not in have:
+            conn.execute(f'ALTER TABLE specimens ADD COLUMN {_quote(f.key)} {f.sql}')
     conn.execute(cycles_ddl())
     conn.execute(META_DDL)
     for stmt in INDEX_DDL:

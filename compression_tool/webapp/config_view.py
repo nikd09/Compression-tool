@@ -29,7 +29,8 @@ from ..pipeline import ingest
 from ..reports_overview import build_overview
 from ..timefmt import local_time
 from .common import _CONFIG_FORM_T as _FORM_T
-from .common import config_form, dashboard_lang, short_tag, with_utm_animation
+from ..naming import specimen_names
+from .common import config_form, dashboard_lang, with_utm_animation
 
 # EN/DE strings for this page's own chrome. Threaded through every helper as
 # an `L` closure, same pattern as overview_view.py/materials_view.py/
@@ -288,7 +289,8 @@ def _render_run(manifest: dict, L) -> None:
         st.dataframe(
             pd.DataFrame(
                 {
-                    "": [short_tag(lbl, i + 1) for i, lbl in enumerate(labels_)],
+                    "": specimen_names({**s, "material": manifest.get("material")}
+                                       for s in specimens),
                     L("col_label"): labels_,
                     L("col_cycles"): [s.get("n_cycles", "-") for s in specimens],
                     L("col_json"): [s.get("json", "-") for s in specimens],

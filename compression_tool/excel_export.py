@@ -23,7 +23,7 @@ import pandas as pd
 import xlsxwriter
 
 from . import diagnostics
-from .naming import short_names
+from .naming import specimen_names
 from .timefmt import local_time
 from .schema import (
     CYCLE_BY_KEY,
@@ -177,7 +177,7 @@ _COL_TEXT = {
 SUMMARY_KEYS = ("material", "source_filename", "displacement_channel", "h0_mm",
                 "d0_mm", "temperature_c", "n_cycles", "global_peak_mpa",
                 "residual_stress_mpa")
-TRACE_KEYS = ("label", "specimen_id", "source_format", "source_sha256", "raw_input_path",
+TRACE_KEYS = ("label", "number_in_file", "specimen_id", "source_format", "source_sha256", "raw_input_path",
               "n_points", "multi_stage", "created_utc")
 
 _FIELD_TEXT = {
@@ -207,10 +207,12 @@ _FIELD_TEXT = {
               "the permanent deformation is read.",
         "de": "Niedrige Spannung (standardmäßig 1 % der höchsten Spannung), bei "
               "der die bleibende Verformung abgelesen wird."},
-    "label": {"en": "Full specimen name as it is in the export. The other sheets "
-                    "use a short form of it.",
-              "de": "Vollständiger Probenname wie im Export. Die anderen Blätter "
-                    "verwenden eine Kurzform."},
+    "label": {"en": "Specimen name as it is in the export file. The other sheets "
+                    "use the material's own numbering (S1, S2, ...).",
+              "de": "Probenname wie in der Exportdatei. Die anderen Blätter "
+                    "verwenden die eigene Nummerierung des Materials (S1, S2, ...)."},
+    "number_in_file": {"en": "The specimen's own number in the export file.",
+                       "de": "Die eigene Nummer der Probe in der Exportdatei."},
     "specimen_id": {"en": "Fixed ID of the specimen in the library.",
                     "de": "Feste Kennung der Probe in der Bibliothek."},
     "source_format": {
@@ -279,9 +281,7 @@ def excel_cycle_columns(has_strain: bool) -> list[Column]:
 
 def _short_labels(payloads: Sequence[dict], lang: str) -> list[str]:
     """Short specimen names for column headers and the Specimen column."""
-    return short_names((p.get("specimen", {}).get("label") or _t("specimen_n", lang, n=i + 1)
-                        for i, p in enumerate(payloads)),
-                       (p.get("specimen", {}).get("material") for p in payloads))
+    return specimen_names(p.get("specimen", {}) for p in payloads)
 
 
 def _stress_step(peak: Any) -> Optional[float]:
