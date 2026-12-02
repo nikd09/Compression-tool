@@ -55,6 +55,7 @@ _T = {
     "none_recorded": {"en": "None recorded.", "de": "Keine erfasst."},
     "specimens_heading": {"en": "Specimens", "de": "Proben"},
     "col_file": {"en": "File", "de": "Datei"},
+    "col_check": {"en": "Check number", "de": "Prüfnummer"},
     "col_label": {"en": "Label", "de": "Bezeichnung"},
     "col_cycles": {"en": "Cycles", "de": "Zyklen"},
     "col_json": {"en": 'Record file', "de": 'Datensatzdatei'},
@@ -273,8 +274,8 @@ def _render_run(manifest: dict, L) -> None:
         st.dataframe(
             pd.DataFrame(
                 {
-                    L("col_file"): [s.get("source_file", "-") for s in sources],
-                    "sha256": [s.get("sha256", "-")[:12] + "…" for s in sources],
+                    L("col_file"): [_file_name(s.get("source_file")) for s in sources],
+                    L("col_check"): [s.get("sha256", "-")[:12] + "…" for s in sources],
                 }
             ),
             use_container_width=True, hide_index=True,
@@ -344,6 +345,14 @@ def _render_exports(ws: Workspace, manifest: dict, L) -> None:
                 st.success(L("rebuilt_overview"))
             else:
                 st.warning(L("no_indexed_workspace"))
+
+
+def _file_name(path) -> str:
+    """Only the file name: the full path is where the file sat on the saving
+    PC (often a temporary upload folder) and means nothing to anyone else."""
+    if not path:
+        return "-"
+    return PureWindowsPath(str(path)).name if "\\" in str(path) else Path(str(path)).name
 
 
 def _render_activity(ws: Workspace, L) -> None:

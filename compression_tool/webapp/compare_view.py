@@ -548,8 +548,8 @@ def render(ws: Workspace) -> None:
     tooltip = [
         alt.Tooltip("group:N", title=L("tooltip_group")),
         alt.Tooltip("stress:Q", title=L("tooltip_stress"), format=".0f"),
-        alt.Tooltip("mean:Q", title=metric_name, format=",.4~g"),
-        alt.Tooltip("sd:Q", title=L("tooltip_sd"), format=",.3~g"),
+        alt.Tooltip("mean:Q", title=metric_name, format=",.4~r"),
+        alt.Tooltip("sd:Q", title=L("tooltip_sd"), format=",.3~r"),
         alt.Tooltip("n:Q", title=L("tooltip_specimens")),
     ]
     # Same fixed categorical order the Results dashboard uses -- a group's
@@ -574,7 +574,7 @@ def render(ws: Workspace) -> None:
             # Axis titled with the unit only: the chart title already names
             # the metric, so the full name twice just crowds the left edge.
             y=alt.Y("mean:Q", title=metric.unit or metric_name,
-                    axis=alt.Axis(grid=True, format=",.4~g")),
+                    axis=alt.Axis(grid=True, format=",.4~r")),
             color=color, tooltip=tooltip,
         )
     ]

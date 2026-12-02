@@ -523,6 +523,9 @@ const UI = {
 
 const fmt = (v,d=2) => v==null||Number.isNaN(v) ? "-"
   : v.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+/* Specimen sizes: a 0.995 mm height must not show as 1.00 mm. */
+const fmtLen = v => v==null||Number.isNaN(v) ? "-"
+  : v.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:3});
 function el(t,a={},p=null){const e=document.createElementNS(NS,t);
   for(const k in a) e.setAttribute(k,a[k]); if(p) p.appendChild(e); return e;}
 function svg(host,w,h){host.innerHTML="";
@@ -1339,7 +1342,7 @@ function renderHead(){
   $("#title").textContent = DATA.material || (DATA.sourceFilename||L(UI.defaultTitle)).replace(/\.xlsx$/i,"");
   if(!s){ $("#meta").innerHTML=""; return; }
   const meta=[[L(UI.specimensLbl),SPS.length],[L(UI.cyclesLbl),NC],
-    [L(UI.peakLbl),fmt(s.globalPeak,1)+" MPa"],["h₀",fmt(s.h0)+" mm"],["d₀",fmt(s.d0)+" mm"],
+    [L(UI.peakLbl),fmt(s.globalPeak,1)+" MPa"],["h₀",fmtLen(s.h0)+" mm"],["d₀",fmtLen(s.d0)+" mm"],
     [L(UI.channelLbl),s.channel||"-"],["T",fmt(s.temp)+" °C"]];
   $("#meta").innerHTML=meta.map(([k,v])=>`<span class="mchip"><b>${k}</b>${v}</span>`).join("");
   $("#dlnote").textContent = L(UI.exportNote);
