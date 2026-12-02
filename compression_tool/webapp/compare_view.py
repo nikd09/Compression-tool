@@ -106,9 +106,9 @@ _T = {
     "spread_checkbox": {"en": "Show spread across specimens (±1 SD)",
         "de": "Streuung über die Proben anzeigen (±1 SD)"},
     "spread_help": {
-        "en": "Each bar is a mean. Without the spread beside it, a group of "
+        "en": "Each point is a mean. Without the spread beside it, a group of "
               "disagreeing specimens looks exactly like one that agrees.",
-        "de": "Jeder Balken ist ein Mittelwert. Ohne die Streuung daneben sieht "
+        "de": "Jeder Punkt ist ein Mittelwert. Ohne die Streuung daneben sieht "
               "eine Gruppe uneinheitlicher Proben genauso aus wie eine "
               "übereinstimmende."},
     "tooltip_group": {"en": "Group", "de": "Gruppe"},
@@ -146,10 +146,14 @@ _T = {
         "de": "Gruppenzugehörigkeit und zugrunde liegende Werte"},
     "summary_heading": {"en": "Key properties by group", "de": "Kennwerte je Gruppe"},
     "summary_caption": {
-        "en": "All six properties per group, from each specimen's last step, "
-              "averaged over the group.",
-        "de": "Alle sechs Kennwerte je Gruppe, aus der letzten Stufe jeder Probe, "
-              "über die Gruppe gemittelt."},
+        "en": "All six properties per group, averaged over its specimens, at the "
+              "highest stress step every group reached (shown in each column). "
+              "Total deformation can be one step lower: the last step of a test "
+              "has no value.",
+        "de": "Alle sechs Kennwerte je Gruppe, gemittelt über ihre Proben, bei der "
+              "höchsten Laststufe, die jede Gruppe erreicht hat (in jeder Spalte "
+              "angegeben). Die Gesamtverformung kann eine Stufe tiefer liegen: die "
+              "letzte Stufe einer Prüfung hat keinen Wert."},
     "col_group": {"en": "Group", "de": "Gruppe"},
     "col_material": {"en": "Material", "de": "Material"},
     "col_specimen": {"en": "Specimen", "de": "Probe"},
@@ -174,12 +178,9 @@ def _metric_label(col, lang: str) -> str:
 def _headline_summary_table(
     df: pd.DataFrame, groups: list[dict], has_strain: bool, L, lang: str = "en",
 ) -> pd.DataFrame:
-    """One row per group, every headline metric side by side, each specimen
-    contributing its OWN last cycle (final state) before the group's
-    specimens are averaged together -- so a group of one specimen is just
-    that specimen's own values, and a multi-specimen group is not thrown
-    off by specimens with different cycle counts (each is read at ITS OWN
-    end, not a shared cycle number that might not exist for all of them).
+    """One row per group, every headline metric side by side, averaged over
+    the group's specimens at the highest stress step all groups have a value
+    for (per metric), so groups tested to different peaks stay comparable.
 
     Deliberately the six headline metrics only (schema.HEADLINE_CYCLE_KEYS)
     -- the same set the Cycles-sheet Excel export and this page's own
@@ -187,19 +188,32 @@ def _headline_summary_table(
     the supporting/detail columns that were removed everywhere else.
     """
     headline = [c for c in user_facing_cycle_columns(has_strain) if c.key != "Cycle"]
-    rows: list[dict] = []
-    for g in groups:
-        sub = df[df["specimen_id"].isin(g["ids"])] if "specimen_id" in df.columns else df
-        if sub.empty:
-            continue
-        last = sub.loc[sub.groupby("specimen_id")["Cycle"].idxmax()]
-        row: dict = {L("col_group"): g["name"], L("col_n"): len(last)}
-        for col in headline:
-            vals = pd.to_numeric(last[col.key], errors="coerce").dropna()
-            header = _metric_label(col, lang) + (f" ({col.unit})" if col.unit else "")
-            row[header] = round(float(vals.mean()), _decimals(col.fmt)) if not vals.empty else None
-        rows.append(row)
-    return pd.DataFrame(rows)
+    # Groups tested to different peaks (e.g. 350 vs 400 MPa) are compared at
+    # the highest stress step EVERY group has a value for, per property, so a
+    # 350 MPa value is never set against a 400 MPa one. Total deformation can
+    # land one step lower: the last step of a test has no value.
+    subs = {g["name"]: (df[df["specimen_id"].isin(g["ids"])] if "specimen_id" in df.columns else df)
+            for g in groups}
+    subs = {k: v for k, v in subs.items() if not v.empty}
+    rows: dict[str, dict] = {
+        name: {L("col_group"): name, L("col_n"): sub["specimen_id"].nunique()}
+        for name, sub in subs.items()
+    }
+    for col in headline:
+        levels = None
+        for sub in subs.values():
+            vals = pd.to_numeric(sub[col.key], errors="coerce")
+            have = set(sub.loc[vals.notna(), "StressLevel_MPa"].dropna())
+            levels = have if levels is None else levels & have
+        level = max(levels) if levels else None
+        header = _metric_label(col, lang) + (f" ({col.unit})" if col.unit else "")
+        if level is not None:
+            header += f" @ {level:g} MPa"
+        for name, sub in subs.items():
+            vals = pd.to_numeric(sub.loc[sub["StressLevel_MPa"] == level, col.key], errors="coerce").dropna() \
+                if level is not None else pd.Series(dtype=float)
+            rows[name][header] = round(float(vals.mean()), _decimals(col.fmt)) if not vals.empty else None
+    return pd.DataFrame(list(rows.values()))
 
 
 def _stress_level(peaks: pd.Series) -> pd.Series:

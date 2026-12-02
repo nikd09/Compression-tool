@@ -26,7 +26,7 @@ from conftest import (
     H0_MM,
     STAGES,
     TEMPERATURE_C,
-    expected_permanent_set_incremental,
+    expected_permanent_set_after_rest,
     multistage_signal,
     write_series_workbook,
     write_single_workbook,
@@ -276,26 +276,34 @@ def test_stiffness_reports_its_own_fit_quality(signal):
 
 
 def test_permanent_deformation_accumulates_to_the_expected_value(signal):
-    """Pinned against the closed form of the synthetic signal, so a change in
-    how the residual is read shows up as a number rather than a vibe.
+    """Pinned against the closed form of the synthetic signal.
 
-    PermDef_incremental_mm is now WITHIN-cycle (ResidualDisp_unload_mm minus
-    ResidualDisp_mm, both read in the SAME cycle) rather than referenced to
-    cycle 1 -- see core.analyse_test. Cycle 1 therefore has a real,
-    well-defined incremental value of its own instead of being undefined by
-    construction; PermDef_cumulative_mm is the running total of those."""
+    Total deformation after step n is read after the rest: the loading-branch
+    reading of cycle n+1 minus that of cycle 1, both at the reference stress.
+    In this generator that is the permanent set built in so far, times the
+    contact fraction at the reference stress. The last step has no following
+    load, so it is empty rather than estimated."""
     stress, disp = signal
     df = analyse_test(_as_test(stress, disp))
 
     cumulative = df["PermDef_cumulative_mm"]
     incremental = df["PermDef_incremental_mm"]
-    assert cumulative.is_monotonic_increasing
-    assert (incremental > 0).all()  # every stage gains SOME permanent set
+    assert np.isnan(cumulative.iloc[-1]) and np.isnan(incremental.iloc[-1])
+    assert cumulative.iloc[:-1].is_monotonic_increasing
+    assert (incremental.iloc[:-1] > 0).all()
 
     residual_stress = df.attrs["residual_stress_mpa"]
-    expected_incremental = expected_permanent_set_incremental(STAGES, residual_stress)
-    np.testing.assert_allclose(incremental.to_numpy(), expected_incremental, rtol=5e-3)
-    assert cumulative.iloc[-1] == pytest.approx(expected_incremental.sum(), rel=2e-3)
+    expected = expected_permanent_set_after_rest(STAGES, residual_stress)
+    np.testing.assert_allclose(cumulative.iloc[:-1].to_numpy(), expected[:-1], rtol=5e-3)
+
+
+def test_total_deformation_never_exceeds_the_maximum_displacement(signal):
+    """A permanent set larger than the furthest the specimen was ever
+    compressed is impossible; the old running total could produce one."""
+    stress, disp = signal
+    df = analyse_test(_as_test(stress, disp))
+    ok = df["PermDef_cumulative_mm"].notna()
+    assert (df.loc[ok, "PermDef_cumulative_mm"] <= df.loc[ok, "MaxDisp_mm"]).all()
 
 
 def test_residual_is_read_above_the_contact_loss_baseline(signal):
@@ -324,15 +332,9 @@ def test_residual_stress_is_reachable_in_the_smallest_cycle(signal):
     assert (df["ResidualDisp_unload_mm"] > df["ResidualDisp_mm"]).all()
 
 
-def test_single_cycle_test_reports_real_permanent_deformation():
-    """The OLD formula referenced PermDef_cumulative_mm to cycle 1's own
-    loading-branch reading -- for a single-cycle test that is the cycle
-    comparing itself to itself, always exactly 0.0 regardless of how much
-    permanent set actually occurred. The within-cycle redefinition
-    (ResidualDisp_unload_mm minus ResidualDisp_mm, both read in this one
-    cycle) reports the real, non-zero value the OLD formula could never
-    see -- this is the scientific-validity gap the redesign exists to
-    close for a genuinely single-cycle compression test."""
+def test_single_cycle_test_has_no_rested_permanent_deformation():
+    """With one cycle there is no following load to read the deformation
+    after the rest, so the value is left empty rather than estimated."""
     from conftest import BASELINE_MM, cycle_arrays
 
     stress, disp = cycle_arrays(
@@ -341,9 +343,8 @@ def test_single_cycle_test_reports_real_permanent_deformation():
     df = analyse_test(_as_test(stress, disp))
 
     assert len(df) == 1
-    incremental = df["PermDef_incremental_mm"].iloc[0]
-    assert incremental == pytest.approx(0.0015, rel=0.2)  # the set_inc gained
-    assert df["PermDef_cumulative_mm"].iloc[0] == pytest.approx(incremental)
+    assert np.isnan(df["PermDef_incremental_mm"].iloc[0])
+    assert np.isnan(df["PermDef_cumulative_mm"].iloc[0])
 
 
 def test_a_valley_that_only_partially_relaxes_still_separates_cycles():

@@ -262,35 +262,31 @@ def _cycles_discarded(test: TestData, cfg: Config) -> Optional[Warning_]:
         for a, b in permissive
         if not any(np.isclose(float(np.nanmax(stress[a : b + 1])), rp, rtol=1e-6) for rp in real_peaks)
     ]
+    # A run that never even reaches the reference stress cannot have been a
+    # load step: it is noise around the unloaded baseline (e.g. 0.0 MPa
+    # blips while the specimen rests between steps). Not worth a warning.
+    reference = cfg.residual_stress_mpa or cfg.residual_stress_frac * global_peak
+    dropped = [(a, peak) for a, peak in dropped if peak >= reference]
     if not dropped:
         return None
 
-    detail = ", ".join(
-        f"{peak:.1f} MPa ({peak / global_peak * 100:.1f}% of peak) at sample {a}"
-        for a, peak in dropped
-    )
+    detail = ", ".join(f"{peak:.1f} MPa" for a, peak in dropped)
     return Warning_(
         code="cycles_discarded_by_peak_filter",
         severity="caution",
         message=(
-            f"{len(dropped)} load run(s) that separated cleanly from their own "
-            f"neighbours were discarded by major_cycle_frac ({cfg.major_cycle_frac:g} "
-            "x the global peak), now a safety floor rather than the primary "
-            f"segmentation gate -- see Config: {detail}. "
-            "A low-stress run at the start of the record is normally the machine "
-            "finding contact and is correctly excluded; anything else may be a "
-            "stage you are losing."
+            f"{len(dropped)} small load run(s) were left out because they are "
+            f"below the minimum cycle size ({cfg.major_cycle_frac:g} of the highest "
+            f"stress): {detail}. At the very start of a test this is usually the "
+            "machine finding contact, which is correct. Anywhere else, check that "
+            "no real step is missing."
         ),
         message_de=(
-            f"{len(dropped)} Lastlauf/-läufe, die sich sauber von ihren eigenen "
-            f"Nachbarn getrennt hatten, wurden durch major_cycle_frac "
-            f"({cfg.major_cycle_frac:g} x der globalen Spitze) verworfen -- "
-            "inzwischen eine Sicherheitsuntergrenze statt des primären "
-            f"Segmentierungskriteriums -- siehe Config: {detail}. "
-            "Ein Lauf mit niedriger Spannung am Anfang der Aufzeichnung ist "
-            "normalerweise die Kontaktfindung der Maschine und wird zu Recht "
-            "ausgeschlossen; alles andere könnte eine Stufe sein, die verloren "
-            "geht."
+            f"{len(dropped)} kleine(r) Lastlauf/-läufe wurde(n) weggelassen, weil "
+            f"sie unter der Mindestzyklusgröße liegen ({cfg.major_cycle_frac:g} der "
+            f"höchsten Spannung): {detail}. Ganz am Anfang einer Prüfung ist das "
+            "meist das Anfahren der Maschine und damit richtig. Anderswo prüfen, "
+            "ob keine echte Stufe fehlt."
         ),
     )
 

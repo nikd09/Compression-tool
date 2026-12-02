@@ -53,14 +53,13 @@ def test_a_populated_workspace_shows_the_headline_counts(monkeypatch, workspace,
     assert values["Runs"] == "1"
 
 
-def test_a_freshly_ingested_run_surfaces_its_diagnostic_warning(monkeypatch, workspace, single_file):
-    """single_file's synthetic signal always trips at least one diagnostic
-    (the synthetic export carries no h0, and its low-stress lead-in run gets
-    discarded by the peak filter) -- the point being pinned here is that the
-    Overview panel actually surfaces one, by name, without requiring a visit
-    to that material's own Results tab, not which exact warning fires."""
+def test_a_freshly_ingested_run_surfaces_its_diagnostic_warning(monkeypatch, workspace, series_file):
+    """series_file measures with the machine travel ("Standardweg"), which
+    is a critical warning -- the point being pinned here is that the
+    Overview panel actually surfaces it, by name, without requiring a visit
+    to that material's own Results tab."""
     ws = Workspace.at(workspace).ensure()
-    ingest([single_file], ws, material="TALCO50")
+    ingest([series_file], ws, material="TALCO50")
 
     at = _run(monkeypatch, workspace)
 

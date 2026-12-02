@@ -150,12 +150,18 @@ _COL_TEXT = {
         "de": "Größter Weg im Zyklus, einschließlich des Kriechens während des "
               "Haltens."},
     "PermDef_cumulative_mm": {
-        "en": "Permanent deformation (what did not spring back), added up over "
-              "all cycles so far. This is not compression set in the sense of "
-              "ISO 815 or ASTM D395.",
-        "de": "Bleibende Verformung (was nicht zurückfedert), über alle bisherigen "
-              "Zyklen aufsummiert. Das ist kein Druckverformungsrest im Sinne von "
-              "ISO 815 oder ASTM D395."},
+        "en": "Permanent deformation after the rest that follows each step: how much "
+              "thinner the specimen is at the reference stress when the next step "
+              "starts, compared with the start of the test. What springs back during "
+              "the rest is not counted. The last step has no following load, so it "
+              "is empty. This is not compression set in the sense of ISO 815 or "
+              "ASTM D395, which measure after 30 minutes of recovery.",
+        "de": "Bleibende Verformung nach der Pause, die auf jede Stufe folgt: um wie "
+              "viel die Probe bei der Referenzspannung zu Beginn der nächsten Stufe "
+              "dünner ist als zu Beginn der Prüfung. Was in der Pause zurückfedert, "
+              "zählt nicht. Die letzte Stufe hat keine folgende Belastung und bleibt "
+              "leer. Das ist kein Druckverformungsrest im Sinne von ISO 815 oder "
+              "ASTM D395, die nach 30 Minuten Erholung messen."},
     "PermDef_cumulative_pct": {
         "en": "The same total deformation as a share of the specimen height h0.",
         "de": "Dieselbe Gesamtverformung als Anteil der Probenhöhe h0."},
@@ -238,8 +244,10 @@ _FIELD_TEXT = {
 
 _SUMMARY_TOTAL_TEXT = {
     "total_permdef_mm": {
-        "en": "Total deformation after the last cycle.",
-        "de": "Gesamtverformung nach dem letzten Zyklus."},
+        "en": "Total deformation after the last step that has a value (the last "
+              "step itself has none, see above).",
+        "de": "Gesamtverformung nach der letzten Stufe mit einem Wert (die letzte "
+              "Stufe selbst hat keinen, siehe oben)."},
     "total_permdef_pct": {
         "en": "The same, as a share of h0.",
         "de": "Dasselbe als Anteil von h0."},

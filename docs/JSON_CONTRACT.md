@@ -149,6 +149,14 @@ peak (`stiff_lo_frac`/`stiff_hi_frac` in the config) and rises as the
 stages climb even when the material has not stiffened — never plot it across
 stages.
 
+**Total deformation is read after the rest.** `PermDef_cumulative_mm` after
+step n is the loading-branch displacement at the reference stress of cycle n+1
+minus that of cycle 1, so whatever springs back during the unloaded rest between
+steps is not counted (method version 3). The last step has no following load
+and is `null`. `PermDef_incremental_mm` is what one step added (difference of
+consecutive cumulative values). Records saved under method 1 or 2 summed
+within-cycle unload/load gaps instead and read higher; re-analyse them.
+
 **Energy is per unit area.** `MPa·mm` = work ÷ cross-sectional area. Divide by
 `h0_mm` for work per unit volume (MPa) — and that conversion inherits the
 `strain_valid` gate. `HysteresisLoss_rel` is a ratio and is immune.

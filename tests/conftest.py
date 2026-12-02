@@ -121,38 +121,26 @@ def multistage_signal(
     return np.concatenate(stress_parts), np.concatenate(disp_parts)
 
 
-def expected_permanent_set_incremental(
+def expected_permanent_set_after_rest(
     stages: tuple[float, ...], residual_stress_mpa: float
 ) -> np.ndarray:
-    """PermDef_incremental_mm for every stage, in closed form.
+    """PermDef_cumulative_mm after every stage, in closed form.
 
-    core.py's within-cycle formula reads the SAME residual reference stress
-    on both branches of one cycle: ResidualDisp_unload_mm - ResidualDisp_mm.
-    Substituting this signal generator's own loading/unloading expressions
-    (cycle_arrays, above) and simplifying -- the elastic "amplitude" term on
-    the loading branch cancels against part of the unloading branch's own
-    amplitude term, for the same reason the OLD cross-cycle closed form's
-    elastic contribution cancelled -- collapses to:
+    core.py reads total deformation after the rest: the loading-branch
+    reading at the reference stress of cycle n+1 minus that of cycle 1. In
+    this generator each loading branch at that stress sits at the permanent
+    set accumulated so far times the contact fraction C at the reference
+    stress (the elastic terms are identical every cycle and cancel), so
 
-        incremental_i = set_inc_i * (C - ratio_i**0.85) + creep_i * ratio_i**0.85
+        cumulative_n = C * sum(set_inc_1 .. set_inc_n)
 
-    where C = contact(residual_stress) (the loading-branch contact-recovery
-    fraction at the reference stress, identical every stage) and
-    ratio_i = residual_stress / peak_i. Matches the engine's actual output
-    to ~2e-7 mm (the one approximation made: contact(peak_i) is taken as
-    exactly 1, true to 1e-9 for any stage this generator uses, since peak_i
-    is always many multiples of CONTACT_SCALE_MPA).
+    The last stage has no following load; its entry is returned for
+    completeness and the engine reports it as empty.
     """
     top = max(stages)
     c = float(1.0 - np.exp(-residual_stress_mpa / CONTACT_SCALE_MPA))
-    out = []
-    for peak in stages:
-        amplitude_frac = peak / top
-        set_inc = 0.0015 * amplitude_frac
-        creep = 0.004 * amplitude_frac
-        ratio = residual_stress_mpa / peak
-        out.append(set_inc * (c - ratio**0.85) + creep * ratio**0.85)
-    return np.array(out)
+    set_inc = np.array([0.0015 * peak / top for peak in stages])
+    return c * np.cumsum(set_inc)
 
 
 # ----------------------------------------------------------------------------

@@ -190,19 +190,15 @@ CYCLE_COLUMNS: tuple[Column, ...] = (
     ),
     Column(
         "PermDef_cumulative_mm", "REAL", "Total deformation", "mm",
-        "Running total of PermDef_incremental_mm. NOT compression set in the ASTM "
-        "D395 / ISO 815 sense -- those are long-duration static tests. Do not "
-        "label this 'compression set' in reports.",
+        "Permanent deformation after the rest that follows each step: the displacement at the reference stress when the next step starts loading, minus the same reading at the start of the test. The part that springs back during the rest is not counted. The last step has no following load, so it stays empty. "
+        "NOT compression set in the ASTM D395 / ISO 815 sense -- those measure "
+        "after a 30 min recovery. Do not label this 'compression set' in reports.",
     ),
     Column(
         "PermDef_incremental_mm", "REAL", "Permanent deformation, incremental", "mm",
-        "ResidualDisp_unload_mm minus ResidualDisp_mm: how much residual "
-        "displacement THIS cycle gained between being read on the way up and read "
-        "again on the way down, at the identical reference stress both times. "
-        "Well-defined for a single-cycle test -- it needs no other cycle to "
-        "compare against. Not shown as its own user-facing column or chart -- "
-        "PermDef_cumulative_mm above is its running total and still needs it "
-        "computed.",
+        "What this step added to the total deformation: PermDef_cumulative_mm "
+        "of this step minus that of the step before. Empty for the last step. "
+        "Not shown as its own user-facing column or chart.",
         internal=True,
     ),
     Column(
@@ -624,15 +620,13 @@ COLUMN_DESCRIPTIONS_DE: dict[str, str] = {
         "Abstand zwischen beiden, innerhalb eines Zyklus, ist die in diesem "
         "Zyklus gewonnene bleibende Verformung -- siehe "
         "PermDef_incremental_mm.",
-    "PermDef_cumulative_mm": "Laufende Summe von PermDef_incremental_mm. "
-        "KEIN Druckverformungsrest im Sinne von ASTM D395 / ISO 815 -- das "
-        "sind langandauernde statische Prüfungen. Dies in Berichten nicht "
-        "als „Druckverformungsrest“ bezeichnen.",
-    "PermDef_incremental_mm": "ResidualDisp_unload_mm minus ResidualDisp_mm: "
-        "wie viel Restweg DIESER Zyklus zwischen dem Lesen auf dem Weg nach "
-        "oben und erneut auf dem Weg nach unten gewonnen hat, jeweils bei "
-        "identischer Referenzspannung. Bei einer Einzelzyklus-Prüfung "
-        "wohldefiniert -- benötigt keinen anderen Zyklus zum Vergleich.",
+    "PermDef_cumulative_mm": "Bleibende Verformung nach der Pause, die auf jede Stufe folgt: der Weg bei der Referenzspannung, wenn die nächste Stufe zu belasten beginnt, minus derselbe Wert zu Beginn der Prüfung. Was während der Pause zurückfedert, zählt nicht. Die letzte Stufe hat keine folgende Belastung und bleibt daher leer. "
+        "KEIN Druckverformungsrest im Sinne von ASTM D395 / ISO 815 -- dort "
+        "wird nach 30 min Erholung gemessen. Dies in Berichten nicht als "
+        "„Druckverformungsrest“ bezeichnen.",
+    "PermDef_incremental_mm": "Was diese Stufe zur Gesamtverformung "
+        "beigetragen hat: PermDef_cumulative_mm dieser Stufe minus der "
+        "vorherigen. Leer für die letzte Stufe.",
     "Stiffness_common_MPa_per_mm": "Steigung des Belastungsastes über ein "
         "IDENTISCHES Spannungsfenster in jedem Zyklus -- einmalig im eigenen "
         "Belastungsast des Referenzzyklus (kleinste Spitze) bestimmt, danach "
@@ -694,7 +688,7 @@ COLUMN_DESCRIPTIONS_DE: dict[str, str] = {
     "MaxStrain_pct": "Maximaler Weg geteilt durch h0 -- die größte von der "
         "Probe erreichte Dehnung. VORLÄUFIG, sofern die Messlänge nicht "
         "bestätigt wurde.",
-    "PermDef_cumulative_pct": "Kumulierte bleibende Verformung als Anteil "
+    "PermDef_cumulative_pct": "Gesamtverformung (nach der Pause) als Anteil "
         "von h0.",
     "PermDef_incremental_pct": "Bleibende Verformung dieses Zyklus als "
         "Anteil von h0.",

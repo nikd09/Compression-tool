@@ -81,7 +81,10 @@ def test_summary_table_shows_the_six_headline_metrics_per_group(
 
     table = at.dataframe[0].value
     assert list(table["Group"]) == ["MatA", "MatB"]
-    assert list(table.columns) == [
+    # One column per headline metric, each naming the stress step it was
+    # read at: the highest step every group has a value for.
+    names = [c.split(" @ ")[0] for c in table.columns]
+    assert names == [
         "Group", "n",
         "Stiffness (common band) (MPa/mm)",
         "Stiffness (relative band) (MPa/mm)",
@@ -90,8 +93,12 @@ def test_summary_table_shows_the_six_headline_metrics_per_group(
         "Creep at peak load (mm)",
         "Energy dissipated (MPa*mm)",
     ]
+    steps = {c.split(" @ ")[0]: c.split(" @ ")[1] for c in table.columns if " @ " in c}
+    assert steps["Stiffness (common band) (MPa/mm)"] == "450 MPa"
+    # The last step has no total deformation, so it is read one step lower.
+    assert steps["Total deformation (mm)"] == "400 MPa"
     # MatA is the single_file fixture: one specimen, so its row is that
-    # specimen's own last-cycle values, unaveraged -- n=1.
+    # specimen's own values, unaveraged -- n=1.
     assert int(table.loc[table["Group"] == "MatA", "n"].iloc[0]) == 1
 
 

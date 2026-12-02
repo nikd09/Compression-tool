@@ -866,7 +866,8 @@ def _energies(stress, disp) -> tuple[Optional[float], Optional[float], Optional[
 # which runs still carry results from an older method.
 #   1: up to Nov 2026 (relative band auto-located, seating cycle counted)
 #   2: PL-0087 alignment (relative band 25-75 %, seating cycle excluded)
-METHOD_VERSION = 2
+#   3: total deformation read after the rest between steps (Dec 2026)
+METHOD_VERSION = 3
 
 # A first cycle without a hold counts as the seating cycle only if its peak
 # is well below the next cycle's (PL-0087: 10 MPa before a 50 MPa step).
@@ -1040,31 +1041,35 @@ def analyse_test(test: TestData, cfg: Optional[Config] = None) -> pd.DataFrame:
 
     df = pd.DataFrame(rows)
 
-    # Permanent deformation -- WITHIN-CYCLE before/after, not referenced to
-    # any other cycle. This is what makes it well-defined at every cycle
-    # count, including exactly 1: PermDef_incremental_mm is simply how much
-    # residual displacement THIS cycle gained between being read on the way
-    # up (ResidualDisp_mm) and read again on the way back down
-    # (ResidualDisp_unload_mm), at the identical reference stress both
-    # times. The OLD formula compared cycle N's loading-branch reading
-    # against CYCLE 1's loading-branch reading -- structurally meaningless
-    # for a single-cycle test (it compares cycle 1 to itself, always 0,
-    # regardless of how much permanent set actually occurred) and silent
-    # about which cycle it landed on if cycle 1's own reading was NaN.
+    # Permanent deformation -- read AFTER THE REST between steps.
+    #
+    # Unloading a polymer leaves elastic strain (back at once), delayed
+    # viscoelastic strain (comes back while the specimen rests) and
+    # permanent strain (never comes back). The unloading-branch reading at
+    # the reference stress is taken before the delayed part has recovered,
+    # so it still contains recoverable deformation; adding those readings up
+    # cycle by cycle even counted the part recovered during each rest again
+    # and could exceed the maximum displacement. Compression-set standards
+    # (ISO 815, ASTM D395) likewise measure only after a recovery time.
+    #
+    # The test rests the specimen unloaded between steps. The displacement
+    # signal is unusable near zero stress (contact loss), so the first
+    # reliable reading after the rest is the NEXT cycle's loading branch at
+    # the same reference stress. Hence, after step n:
+    #     cumulative(n) = load reading of cycle n+1 - load reading of cycle 1
+    # The last step has no following load and is left empty (NaN), not
+    # estimated. Incremental = what step n added = cumulative(n) - (n-1).
     res_load = pd.to_numeric(df["ResidualDisp_mm"], errors="coerce")
     res_unload = pd.to_numeric(df["ResidualDisp_unload_mm"], errors="coerce")
     df["ResidualDisp_mm"] = res_load
     df["ResidualDisp_unload_mm"] = res_unload
-    df["PermDef_incremental_mm"] = res_unload - res_load
-    # Cumulative is a running total of the (redefined) incremental values --
-    # still the drift signal for a multi-cycle test, but built bottom-up from
-    # N independently-meaningful measurements instead of one long-baseline
-    # comparison that goes vacuous at N=1. pandas' cumsum skips NaN by
-    # default: a cycle whose own incremental figure is unreadable reports NaN
-    # for ITS OWN cumulative total too (nothing else to report), but every
-    # cycle after it resumes from the last valid running total rather than
-    # going permanently NaN from that point on.
-    df["PermDef_cumulative_mm"] = df["PermDef_incremental_mm"].cumsum()
+    baseline = res_load.iloc[0] if len(res_load) else np.nan
+    cumulative = res_load.shift(-1) - baseline
+    df["PermDef_cumulative_mm"] = cumulative
+    previous = cumulative.shift(1)
+    if len(previous):
+        previous.iloc[0] = 0.0
+    df["PermDef_incremental_mm"] = cumulative - previous
 
     if test.h0_mm:
         for src, dst in [

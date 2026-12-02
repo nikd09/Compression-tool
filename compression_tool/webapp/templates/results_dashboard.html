@@ -859,18 +859,15 @@ const PANELS=[
        "Schleife teilen. Er übersteigt den Weg bei Spitzenspannung um so viel, wie die Probe "+
        "während des Haltens weiterkroch."}},
   {k:"permCumPct", t:{en:"Total deformation",de:"Gesamtverformung"},
-   u:{en:"% of h₀, added up across the test",de:"% von h₀, über die Prüfung aufsummiert"},
+   u:{en:"% of h₀, after the rest following each step",de:"% von h₀, nach der Pause nach jeder Stufe"},
    f:v=>fmt(v,1), u2:"%",
-   why:{en:"Cycle-by-cycle running total of how much of the specimen's thickness has NOT sprung "+
-       "back by this point in the test, altogether. Always rises or holds flat, never falls, so "+
-       "it is the number to quote for \"how much permanent set has this specimen taken so far\" "+
-       "-- but a single unusually large cycle can be hard to spot here, since it only steepens "+
-       "one step among a run of already-rising bars.",
-   de:"Zyklus für Zyklus aufsummierter Wert, wie viel von der Probendicke bis zu diesem Punkt "+
-       "der Prüfung insgesamt nicht zurückgefedert ist. Steigt immer oder bleibt gleich, fällt "+
-       "nie -- daher die Zahl für „wie viel bleibende Verformung hat diese Probe bisher "+
-       "aufgenommen“ -- aber ein einzelner ungewöhnlich großer Zyklus ist hier schwer zu "+
-       "erkennen, da er nur eine Stufe unter bereits ansteigenden Balken etwas steiler macht."}},
+   why:{en:"How much thinner the specimen is, at the reference stress, when the next step "+
+       "starts loading, compared with the start of the test. What springs back during the "+
+       "rest between steps is not counted. The last step has no following load, so it has "+
+       "no bar.",
+   de:"Um wie viel die Probe bei der Referenzspannung zu Beginn der nächsten Stufe dünner "+
+       "ist als zu Beginn der Prüfung. Was in der Pause zwischen den Stufen zurückfedert, "+
+       "zählt nicht. Die letzte Stufe hat keine folgende Belastung und daher keinen Balken."}},
   {k:"holdDisp", t:{en:"Creep at peak load",de:"Kriechweg am Spitzenwert"},
    u:{en:"mm, a total, not a rate",de:"mm, eine Gesamtsumme, keine Rate"}, f:v=>fmt(v,4), u2:"mm",
    why:{en:"Displacement accumulated across the dwell at peak stress: a TOTAL, not a rate. "+
@@ -1262,8 +1259,8 @@ const DEFS=[
    {en:"Largest displacement reached in the cycle, and the point the energy integrals split the loop at. Exceeds the displacement at peak stress by however much the specimen crept while the load was held.",
     de:"Größter in diesem Zyklus erreichter Weg, und der Punkt, an dem die Energieintegrale die Schleife teilen. Übersteigt den Weg bei Spitzenspannung um so viel, wie die Probe während des Haltens weiterkroch."}],
   [{en:"Total deformation",de:"Gesamtverformung"},"mm / % h₀",
-   {en:"Cycle-by-cycle running total: how much of the specimen's thickness has not sprung back by this point in the test, altogether. Always rises or holds flat, never falls. A single unusually large cycle can be hard to spot here since it only steepens one step among a run of already-rising bars.",
-    de:"Zyklus für Zyklus aufsummierter Wert: wie viel von der Probendicke bis zu diesem Punkt insgesamt nicht zurückgefedert ist. Steigt immer oder bleibt gleich, fällt nie. Ein einzelner ungewöhnlich großer Zyklus ist hier schwer zu erkennen, da er nur eine Stufe unter bereits ansteigenden Balken etwas steiler macht."}],
+   {en:"Read after the rest that follows each step: how much thinner the specimen is at the reference stress when the next step starts, compared with the start of the test. What springs back during the rest is not counted. The last step has no following load, so it stays empty.",
+    de:"Nach der Pause gelesen, die auf jede Stufe folgt: um wie viel die Probe bei der Referenzspannung zu Beginn der nächsten Stufe dünner ist als zu Beginn der Prüfung. Was in der Pause zurückfedert, zählt nicht. Die letzte Stufe hat keine folgende Belastung und bleibt leer."}],
   [{en:"Creep at peak load",de:"Kriechweg am Spitzenwert"},"mm",
    {en:"Displacement accumulated across the dwell: a TOTAL, not a rate. Only comparable between cycles whose hold lengths match.",
     de:"Über die Verweilzeit aufsummierter Weg: eine GESAMTSUMME, keine Rate. Nur zwischen Zyklen mit gleicher Haltedauer vergleichbar."}],

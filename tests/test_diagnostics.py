@@ -366,3 +366,21 @@ def test_warnings_appear_in_the_html_report(workspace, series_file):
     assert "Read this before quoting the numbers" in page
     assert "warn-critical" in page
     assert "PROVISIONAL" in page
+
+
+def test_noise_blips_below_the_reference_stress_are_not_reported(signal):
+    """Tiny blips at about 0 MPa while the specimen rests between steps are
+    noise, not lost steps, and must not raise a caution."""
+    stress, disp = signal
+    stress = stress.copy()
+    rest = np.flatnonzero(stress < 0.05)
+    # a few separated micro-bumps inside the unloaded rests
+    for k in rest[200:2000:150]:
+        stress[k:k + 6] = [0.0, 0.03, 0.06, 0.03, 0.0, 0.0][: len(stress[k:k + 6])]
+    test = _test_data(stress, disp)
+    cfg = Config()
+    from compression_tool.core import segment_cycles
+    from dataclasses import replace
+    assert len(segment_cycles(stress, replace(cfg, major_cycle_frac=0.0))) > len(STAGES)
+    df = analyse_test(test, cfg)
+    assert "cycles_discarded_by_peak_filter" not in _codes(collect(test, df, cfg))
