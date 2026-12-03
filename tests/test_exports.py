@@ -149,10 +149,10 @@ def test_data_dictionary_explains_the_traps(tmp_path, single_payload):
         str(v) for row in sheet.iter_rows(values_only=True) for v in row if v
     )
 
-    assert "same stress range in every cycle" in text
-    assert "do not compare different cycles" in text
+    assert "same stress range in every step" in text
+    assert "Don't use it to compare steps with each other" in text
     assert "ASTM D395" in text
-    assert "A total, not a rate" in text
+    assert "not a rate" in text
 
 
 def test_config_sheet_records_the_settings(tmp_path, single_payload):

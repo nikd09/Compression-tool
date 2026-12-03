@@ -131,51 +131,26 @@ _COL_TEXT = {
         "de": "Spitzenspannung des Zyklus, auf 5 MPa gerundet. Dieselbe Einteilung "
               "wie auf den Seiten Ergebnisse und Vergleich."},
     "Stiffness_common_MPa_per_mm": {
-        "en": "Slope of the loading curve over the same stress range in every "
-              "cycle. Use this value to compare cycles, specimens and materials.",
-        "de": "Steigung der Belastungskurve über denselben Spannungsbereich in "
-              "jedem Zyklus. Diesen Wert für Vergleiche zwischen Zyklen, Proben "
-              "und Materialien verwenden."},
+        "en": "Slope of the loading curve over the same stress range in every step (the range is shown on the Method tab). Because the range stays the same, this is the stiffness to compare between steps, specimens and materials of the same thickness.",
+        "de": "Steigung der Belastungskurve über denselben Spannungsbereich in jeder Stufe (der Bereich steht im Reiter Methode). Weil der Bereich gleich bleibt, ist dies die Steifigkeit für Vergleiche zwischen Stufen, Proben und Materialien gleicher Dicke."},
     "Stiffness_relative_MPa_per_mm": {
-        "en": "Slope of the loading curve between 25 % and 75 % of this cycle's "
-              "own peak stress. The range moves up with every step, so "
-              "do not compare different cycles on this value.",
-        "de": "Steigung der Belastungskurve zwischen 25 % und 75 % der eigenen "
-              "Spitzenspannung dieses Zyklus. Der Bereich wandert mit "
-              "jeder Stufe nach oben, daher verschiedene Zyklen nicht über diesen "
-              "Wert vergleichen."},
+        "en": "Slope of the loading curve between 25 % and 75 % of each step's own peak stress. The range moves up with every step, so the value describes each step on its own. Don't use it to compare steps with each other.",
+        "de": "Steigung der Belastungskurve zwischen 25 % und 75 % der Spitzenspannung der jeweiligen Stufe. Der Bereich wandert mit jeder Stufe nach oben, der Wert beschreibt also jede Stufe für sich. Nicht zum Vergleich der Stufen untereinander verwenden."},
     "MaxDisp_mm": {
-        "en": "Largest displacement in the cycle, including the creep while the "
-              "load was held.",
-        "de": "Größter Weg im Zyklus, einschließlich des Kriechens während des "
-              "Haltens."},
+        "en": "How far the specimen was compressed in the step at its furthest point, including the creep during the hold at the top.",
+        "de": "Wie weit die Probe in der Stufe maximal zusammengedrückt wurde, einschließlich des Kriechens beim Halten oben."},
     "PermDef_cumulative_mm": {
-        "en": "Permanent deformation after the rest that follows each step: how much "
-              "thinner the specimen is at the reference stress when the next step "
-              "starts, compared with the start of the test. What springs back during "
-              "the rest is not counted. The last step has no following load, so it "
-              "is empty. This is not compression set in the sense of ISO 815 or "
-              "ASTM D395, which measure after 30 minutes of recovery.",
-        "de": "Bleibende Verformung nach der Pause, die auf jede Stufe folgt: um wie "
-              "viel die Probe bei der Referenzspannung zu Beginn der nächsten Stufe "
-              "dünner ist als zu Beginn der Prüfung. Was in der Pause zurückfedert, "
-              "zählt nicht. Die letzte Stufe hat keine folgende Belastung und bleibt "
-              "leer. Das ist kein Druckverformungsrest im Sinne von ISO 815 oder "
-              "ASTM D395, die nach 30 Minuten Erholung messen."},
+        "en": "After each step the specimen rests without load and springs back partly. Total deformation is what has not come back by the time the next step starts. Here in mm; the next column gives it as % of h₀. The last step has no value: the test ends there, so there is no next step to measure it at. This is not compression set in the sense of ISO 815 or ASTM D395, which measure after 30 minutes of recovery.",
+        "de": "Nach jeder Stufe ruht die Probe ohne Last und federt teilweise zurück. Die Gesamtverformung ist das, was bis zum Beginn der nächsten Stufe nicht zurückgekommen ist. Hier in mm; die nächste Spalte gibt sie in % von h₀ an. Die letzte Stufe hat keinen Wert: Dort endet die Prüfung, es gibt keine nächste Stufe, an der man messen könnte. Das ist kein Druckverformungsrest im Sinne von ISO 815 oder ASTM D395, die nach 30 Minuten Erholung messen."},
     "PermDef_cumulative_pct": {
         "en": "The same total deformation as a share of the specimen height h0.",
         "de": "Dieselbe Gesamtverformung als Anteil der Probenhöhe h0."},
     "Creep_during_hold_mm": {
-        "en": "How far the specimen kept sinking while the load was held at the "
-              "top. A total, not a rate. Empty when the cycle has no hold.",
-        "de": "Wie weit die Probe beim Halten der Last oben noch nachgegeben hat. "
-              "Eine Summe, keine Rate. Leer, wenn der Zyklus kein Halten hat."},
+        "en": "How far the specimen kept sinking while the load was held at the top of the step. It's the total over the hold, not a rate, so only compare steps or specimens that were held for the same time.",
+        "de": "Wie weit die Probe beim Halten der Last oben in der Stufe noch nachgegeben hat. Das ist die Summe über die Haltezeit, keine Rate. Daher nur Stufen oder Proben mit gleicher Haltezeit vergleichen."},
     "Energy_dissipated_MPa_mm": {
-        "en": "Area of the load-unload loop: the energy lost in the cycle per unit "
-              "area. Divide by h0 for energy per unit volume.",
-        "de": "Fläche der Be- und Entlastungsschleife: die im Zyklus verlorene "
-              "Energie je Flächeneinheit. Durch h0 teilen für Energie je "
-              "Volumeneinheit."},
+        "en": "The area inside the load-unload loop of the step: energy that went into the specimen and did not come back (internal friction, damage). It is per mm² of specimen area; divide by h₀ for energy per volume.",
+        "de": "Die Fläche innerhalb der Be- und Entlastungsschleife der Stufe: Energie, die in die Probe ging und nicht zurückkam (innere Reibung, Schädigung). Sie gilt je mm² Probenfläche; durch h₀ teilen für Energie je Volumen."},
 }
 
 # Summary sheet: what a reader needs. Everything else about the source goes

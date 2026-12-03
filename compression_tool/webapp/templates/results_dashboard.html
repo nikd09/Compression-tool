@@ -822,84 +822,39 @@ function loopChart(host, _spec, big=false, aspect=null){
    that module. */
 const PANELS=[
   {k:"kCommon", t:{en:"Common-band stiffness",de:"Steifigkeit, gemeinsames Fenster"},
-   u:{en:"MPa/mm, identical window every cycle",de:"MPa/mm, identisches Fenster in jedem Zyklus"},
+   u:{en:"MPa/mm, same stress range in every step",de:"MPa/mm, gleicher Spannungsbereich in jeder Stufe"},
    f:v=>v>=1000?(v/1000).toFixed(1)+"k":fmt(v,0), u2:"MPa/mm",
    q:{n:"kCommonN", r2:"kCommonR2"},
-   why:{en:"Slope of the loading branch fitted over an IDENTICAL stress window in every cycle -- "+
-       "auto-located once, on the reference (smallest-peak) cycle's own most-linear region, "+
-       "then reused as the same absolute-stress window on every other cycle. This is the "+
-       "form that may be compared across stages, specimens and materials. A rollover here is "+
-       "the material softening. A hatched, dimmed bar means the fit behind it is thin (fewer "+
-       "than "+QUALITY_MIN_POINTS+" points) or curved (R² below "+QUALITY_MIN_R2+"): read "+
-       "that cycle's slope as indicative only, never as a solid number to quote.",
-   de:"Steigung des Belastungsastes über ein IDENTISCHES Spannungsfenster in jedem Zyklus -- "+
-       "einmalig im linearsten Bereich des Referenzzyklus (kleinste Spitzenspannung) bestimmt "+
-       "und danach als gleiches absolutes Fenster auf jeden anderen Zyklus angewendet. Diese "+
-       "Form darf über Stufen, Proben und Materialien hinweg verglichen werden. Ein Abknicken "+
-       "hier bedeutet, dass das Material weicher wird. Ein schraffierter, abgedunkelter Balken "+
-       "bedeutet, dass die Anpassung dünn (weniger als "+QUALITY_MIN_POINTS+" Punkte) oder "+
-       "gekrümmt (R² unter "+QUALITY_MIN_R2+") ist: die Steigung dieses Zyklus nur als "+
-       "Anhaltswert lesen, nie als belastbare Zahl zitieren."}},
+   why:{en:"Slope of the loading curve over the same stress range in every step (the range is shown on the Method tab). Because the range stays the same, this is the stiffness to compare between steps, specimens and materials of the same thickness. A pale, hatched bar means the straight-line fit was poor (fewer than "+QUALITY_MIN_POINTS+" points or R² below "+QUALITY_MIN_R2+"): don't quote that value.",
+   de:"Steigung der Belastungskurve über denselben Spannungsbereich in jeder Stufe (der Bereich steht im Reiter Methode). Weil der Bereich gleich bleibt, ist dies die Steifigkeit für Vergleiche zwischen Stufen, Proben und Materialien gleicher Dicke. Ein blasser, schraffierter Balken heißt: die Geradenanpassung war schlecht (weniger als "+QUALITY_MIN_POINTS+" Punkte oder R² unter "+QUALITY_MIN_R2+"), diesen Wert nicht verwenden."}},
   {k:"kRel", t:{en:"Relative-band stiffness",de:"Steifigkeit, eigenes Fenster"},
    u:{en:"MPa/mm, 25-75 % of each step's peak",de:"MPa/mm, 25-75 % der Spitze jeder Stufe"},
    f:v=>v>=1000?(v/1000).toFixed(1)+"k":fmt(v,0), u2:"MPa/mm",
    q:{n:"kRelN", r2:"kRelR2"},
-   why:{en:"Slope of the loading branch between the stiffness-window fractions (default "+
-       "25-75 %) of THIS cycle's own peak. Describes each step at its own load level, "+
-       "so it is NOT comparable across steps: the window moves up with each step's peak. A "+
-       "hatched, dimmed bar means the fit behind it is thin or curved -- same rule as the "+
-       "common band.",
-   de:"Steigung des Belastungsastes zwischen den Anteilen des Steifigkeitsfensters (Standard "+
-       "25-75 %) der eigenen Spitze DIESES Zyklus. Beschreibt jede Stufe auf ihrem "+
-       "eigenen Lastniveau und ist deshalb NICHT über Stufen vergleichbar: das Fenster wandert "+
-       "mit der Spitze jeder Stufe nach oben. Ein schraffierter, abgedunkelter Balken bedeutet dieselbe "+
-       "Einschränkung wie beim gemeinsamen Fenster."}},
+   why:{en:"Slope of the loading curve between 25 % and 75 % of each step's own peak stress. The range moves up with every step, so the value describes each step on its own. Don't use it to compare steps with each other. A pale, hatched bar means the straight-line fit was poor (fewer than "+QUALITY_MIN_POINTS+" points or R² below "+QUALITY_MIN_R2+"): don't quote that value.",
+   de:"Steigung der Belastungskurve zwischen 25 % und 75 % der Spitzenspannung der jeweiligen Stufe. Der Bereich wandert mit jeder Stufe nach oben, der Wert beschreibt also jede Stufe für sich. Nicht zum Vergleich der Stufen untereinander verwenden. Ein blasser, schraffierter Balken heißt: die Geradenanpassung war schlecht (weniger als "+QUALITY_MIN_POINTS+" Punkte oder R² unter "+QUALITY_MIN_R2+"), diesen Wert nicht verwenden."}},
   {k:"maxDisp", t:{en:"Maximum displacement",de:"Maximaler Weg"}, u:{en:"mm",de:"mm"}, f:v=>fmt(v,3), u2:"mm",
-   why:{en:"Largest displacement reached in the cycle, and the point the energy integrals split "+
-       "the loop at. It exceeds the displacement at peak stress by however much the specimen "+
-       "crept while the load was held.",
-   de:"Größter in diesem Zyklus erreichter Weg, und der Punkt, an dem die Energieintegrale die "+
-       "Schleife teilen. Er übersteigt den Weg bei Spitzenspannung um so viel, wie die Probe "+
-       "während des Haltens weiterkroch."}},
+   why:{en:"How far the specimen was compressed in the step at its furthest point, including the creep during the hold at the top.",
+   de:"Wie weit die Probe in der Stufe maximal zusammengedrückt wurde, einschließlich des Kriechens beim Halten oben."}},
   {k:"permCumPct", t:{en:"Total deformation",de:"Gesamtverformung"},
-   u:{en:"% of h₀, after the rest following each step",de:"% von h₀, nach der Pause nach jeder Stufe"},
+   u:{en:"% of h₀, measured after each step's rest",de:"% von h₀, nach der Pause jeder Stufe gemessen"},
    f:v=>fmt(v,1), u2:"%",
-   why:{en:"How much thinner the specimen is, at the reference stress, when the next step "+
-       "starts loading, compared with the start of the test. What springs back during the "+
-       "rest between steps is not counted. The last step has no following load, so it has "+
-       "no bar.",
-   de:"Um wie viel die Probe bei der Referenzspannung zu Beginn der nächsten Stufe dünner "+
-       "ist als zu Beginn der Prüfung. Was in der Pause zwischen den Stufen zurückfedert, "+
-       "zählt nicht. Die letzte Stufe hat keine folgende Belastung und daher keinen Balken."}},
+   why:{en:"After each step the specimen rests without load and springs back partly. Total deformation is what has not come back by the time the next step starts, as % of the original thickness. The last step has no value: the test ends there, so there is no next step to measure it at.",
+   de:"Nach jeder Stufe ruht die Probe ohne Last und federt teilweise zurück. Die Gesamtverformung ist das, was bis zum Beginn der nächsten Stufe nicht zurückgekommen ist, in % der ursprünglichen Dicke. Die letzte Stufe hat keinen Wert: Dort endet die Prüfung, es gibt keine nächste Stufe, an der man messen könnte."}},
   {k:"holdDisp", t:{en:"Creep at peak load",de:"Kriechweg am Spitzenwert"},
-   u:{en:"mm, a total, not a rate",de:"mm, eine Gesamtsumme, keine Rate"}, f:v=>fmt(v,4), u2:"mm",
-   why:{en:"Displacement accumulated across the dwell at peak stress: a TOTAL, not a rate. "+
-       "A longer dwell accumulates more at identical material behaviour, so compare it only "+
-       "between cycles or specimens held for a similar time.",
-   de:"Über die Verweilzeit bei Spitzenspannung aufsummierter Weg: eine GESAMTSUMME, keine "+
-       "Rate. Eine längere Haltezeit sammelt bei identischem Materialverhalten mehr an, daher "+
-       "nur zwischen Zyklen oder Proben mit ähnlicher Haltedauer vergleichen."}},
+   u:{en:"mm, total during the hold",de:"mm, Summe während des Haltens"}, f:v=>fmt(v,4), u2:"mm",
+   why:{en:"How far the specimen kept sinking while the load was held at the top of the step. It's the total over the hold, not a rate, so only compare steps or specimens that were held for the same time.",
+   de:"Wie weit die Probe beim Halten der Last oben in der Stufe noch nachgegeben hat. Das ist die Summe über die Haltezeit, keine Rate. Daher nur Stufen oder Proben mit gleicher Haltezeit vergleichen."}},
   {k:"eDiss", t:{en:"Energy dissipated",de:"Dissipierte Energie"},
-   u:{en:"MPa·mm, per unit area",de:"MPa·mm, je Flächeneinheit"}, f:v=>fmt(v,1), u2:"MPa·mm",
-   why:{en:"The area enclosed by the loop: work that went into the specimen and did not come back "+
-       "out. Units are work per unit CROSS-SECTIONAL AREA, not per unit volume: divide by h₀ "+
-       "for work per unit volume in MPa.",
-   de:"Die von der Schleife eingeschlossene Fläche: Arbeit, die in die Probe geflossen und "+
-       "nicht zurückgekommen ist. Einheit ist Arbeit je QUERSCHNITTSFLÄCHE, nicht je Volumen: "+
-       "durch h₀ teilen für Arbeit je Volumen in MPa."}},
+   u:{en:"MPa·mm, per mm² of specimen area",de:"MPa·mm, je mm² Probenfläche"}, f:v=>fmt(v,1), u2:"MPa·mm",
+   why:{en:"The area inside the load-unload loop of the step: energy that went into the specimen and did not come back (internal friction, damage). It is per mm² of specimen area; divide by h₀ for energy per volume.",
+   de:"Die Fläche innerhalb der Be- und Entlastungsschleife der Stufe: Energie, die in die Probe ging und nicht zurückkam (innere Reibung, Schädigung). Sie gilt je mm² Probenfläche; durch h₀ teilen für Energie je Volumen."}},
   // Last, and full width: the raw signal the panels above are read out of.
   {k:"__loop", t:{en:"Stress-displacement curves",de:"Spannungs-Weg-Kurven"},
    u:{en:"Every cycle, every specimen shown",de:"Jeder Zyklus, jede angezeigte Probe"},
    draw:loopChart, wide:true,
-   why:{en:"The raw shape every other number is derived from. Each closed loop is one cycle: "+
-       "up the loading branch, across the dwell at peak, down the unloading branch. The area "+
-       "inside a loop is the energy dissipated in that cycle; the rightward drift between loops "+
-       "is the permanent deformation accumulating.",
-   de:"Der Rohverlauf, aus dem jede andere Zahl abgeleitet wird. Jede geschlossene Schleife ist "+
-       "ein Zyklus: hinauf entlang des Belastungsastes, über das Halten bei Spitzenspannung, "+
-       "hinab entlang des Entlastungsastes. Die Fläche innerhalb einer Schleife ist die in "+
-       "diesem Zyklus dissipierte Energie; die Rechtsverschiebung zwischen den Schleifen ist "+
-       "die sich aufbauende bleibende Verformung."}},
+   why:{en:"The measured curves all other numbers come from. Each loop is one step: loading, hold at the top, unloading. The area inside a loop is the energy dissipated in that step. When the loops move to the right step by step, the specimen is taking a permanent set.",
+   de:"Die gemessenen Kurven, aus denen alle anderen Zahlen stammen. Jede Schleife ist eine Stufe: Belastung, Halten oben, Entlastung. Die Fläche innerhalb einer Schleife ist die in dieser Stufe dissipierte Energie. Wandern die Schleifen Stufe für Stufe nach rechts, nimmt die Probe eine bleibende Verformung an."}},
 // A panel whose key is null on EVERY cycle of EVERY specimen (not just the
 // currently hidden/shown ones -- SPS, not series(), so toggling a specimen's
 // visibility never makes a panel appear or disappear) would otherwise still
@@ -1228,7 +1183,7 @@ const COLS=[
   [{en:"Stiffness common (MPa/mm)",de:"Steifigkeit gemeinsam (MPa/mm)"}, c=>c.kCommon, 0],
   [{en:"Stiffness relative (MPa/mm)",de:"Steifigkeit eigen (MPa/mm)"}, c=>c.kRel, 0],
   [{en:"Max displacement (mm)",de:"Max. Weg (mm)"}, c=>c.maxDisp, 4],
-  [{en:"Total deformation (mm)",de:"Gesamtverformung (mm)"}, c=>c.permCum, 4],
+  [{en:"Total deformation (% of h₀)",de:"Gesamtverformung (% von h₀)"}, c=>c.permCumPct, 2],
   [{en:"Creep at peak load (mm)",de:"Kriechweg am Spitzenwert (mm)"}, c=>c.holdDisp, 5],
   [{en:"Energy dissipated (MPa·mm)",de:"Energie dissipiert (MPa·mm)"}, c=>c.eDiss, 3],
 ];
@@ -1253,23 +1208,23 @@ function renderTable(){
    "dissipated"), and Stress at maximum displacement are gone. */
 const DEFS=[
   [{en:"Stiffness, common band",de:"Steifigkeit, gemeinsames Fenster"},"MPa/mm",
-   {en:"Slope of the loading branch fitted over an IDENTICAL stress window in every cycle, located once on the smallest-peak cycle's most linear region (see Settings above). This is the form that may be compared across stages, specimens and materials.",
-    de:"Steigung des Belastungsastes über ein IDENTISCHES Spannungsfenster in jedem Zyklus, einmalig im linearsten Bereich des Zyklus mit der kleinsten Spitze bestimmt (siehe Einstellungen oben). Diese Form darf über Stufen, Proben und Materialien hinweg verglichen werden."}],
+   {en:"Slope of the loading curve over the same stress range in every step (the range is shown on the Method tab). Because the range stays the same, this is the stiffness to compare between steps, specimens and materials of the same thickness.",
+    de:"Steigung der Belastungskurve über denselben Spannungsbereich in jeder Stufe (der Bereich steht im Reiter Methode). Weil der Bereich gleich bleibt, ist dies die Steifigkeit für Vergleiche zwischen Stufen, Proben und Materialien gleicher Dicke."}],
   [{en:"Stiffness, relative band",de:"Steifigkeit, eigenes Fenster"},"MPa/mm",
-   {en:"Slope of the loading branch between the stiffness-window fractions (default 25-75 %) of THIS cycle's own peak. Describes each step at its own load level, so it is NOT comparable across cycles: the window moves up with each step's peak.",
-    de:"Steigung des Belastungsastes zwischen den Anteilen des Steifigkeitsfensters (Standard 25-75 %) der eigenen Spitze DIESES Zyklus. Beschreibt jede Stufe auf ihrem eigenen Lastniveau und ist deshalb NICHT über Zyklen vergleichbar: das Fenster wandert mit der Spitze jeder Stufe nach oben."}],
+   {en:"Slope of the loading curve between 25 % and 75 % of each step's own peak stress. The range moves up with every step, so the value describes each step on its own. Don't use it to compare steps with each other.",
+    de:"Steigung der Belastungskurve zwischen 25 % und 75 % der Spitzenspannung der jeweiligen Stufe. Der Bereich wandert mit jeder Stufe nach oben, der Wert beschreibt also jede Stufe für sich. Nicht zum Vergleich der Stufen untereinander verwenden."}],
   [{en:"Maximum displacement",de:"Maximaler Weg"},"mm",
-   {en:"Largest displacement reached in the cycle, and the point the energy integrals split the loop at. Exceeds the displacement at peak stress by however much the specimen crept while the load was held.",
-    de:"Größter in diesem Zyklus erreichter Weg, und der Punkt, an dem die Energieintegrale die Schleife teilen. Übersteigt den Weg bei Spitzenspannung um so viel, wie die Probe während des Haltens weiterkroch."}],
-  [{en:"Total deformation",de:"Gesamtverformung"},"mm / % h₀",
-   {en:"Read after the rest that follows each step: how much thinner the specimen is at the reference stress when the next step starts, compared with the start of the test. What springs back during the rest is not counted. The last step has no following load, so it stays empty.",
-    de:"Nach der Pause gelesen, die auf jede Stufe folgt: um wie viel die Probe bei der Referenzspannung zu Beginn der nächsten Stufe dünner ist als zu Beginn der Prüfung. Was in der Pause zurückfedert, zählt nicht. Die letzte Stufe hat keine folgende Belastung und bleibt leer."}],
+   {en:"How far the specimen was compressed in the step at its furthest point, including the creep during the hold at the top.",
+    de:"Wie weit die Probe in der Stufe maximal zusammengedrückt wurde, einschließlich des Kriechens beim Halten oben."}],
+  [{en:"Total deformation",de:"Gesamtverformung"},"% h₀ (Excel: also mm)",
+   {en:"After each step the specimen rests without load and springs back partly. Total deformation is what has not come back by the time the next step starts, as % of the original thickness. The last step has no value: the test ends there, so there is no next step to measure it at.",
+    de:"Nach jeder Stufe ruht die Probe ohne Last und federt teilweise zurück. Die Gesamtverformung ist das, was bis zum Beginn der nächsten Stufe nicht zurückgekommen ist, in % der ursprünglichen Dicke. Die letzte Stufe hat keinen Wert: Dort endet die Prüfung, es gibt keine nächste Stufe, an der man messen könnte."}],
   [{en:"Creep at peak load",de:"Kriechweg am Spitzenwert"},"mm",
-   {en:"Displacement accumulated across the dwell: a TOTAL, not a rate. Only comparable between cycles whose hold lengths match.",
-    de:"Über die Verweilzeit aufsummierter Weg: eine GESAMTSUMME, keine Rate. Nur zwischen Zyklen mit gleicher Haltedauer vergleichbar."}],
-  [{en:"Energy dissipated",de:"Energie dissipiert"},"MPa·mm",
-   {en:"Work per unit CROSS-SECTIONAL AREA not recovered on unloading: the integral of stress over displacement is work/area, not work/volume. Divide by h₀ for work per unit volume in MPa.",
-    de:"Nicht bei der Entlastung zurückgewonnene Arbeit je QUERSCHNITTSFLÄCHE: das Integral der Spannung über den Weg ist Arbeit/Fläche, nicht Arbeit/Volumen. Durch h₀ teilen für Arbeit je Volumen in MPa."}],
+   {en:"How far the specimen kept sinking while the load was held at the top of the step. It's the total over the hold, not a rate, so only compare steps or specimens that were held for the same time.",
+    de:"Wie weit die Probe beim Halten der Last oben in der Stufe noch nachgegeben hat. Das ist die Summe über die Haltezeit, keine Rate. Daher nur Stufen oder Proben mit gleicher Haltezeit vergleichen."}],
+  [{en:"Energy dissipated",de:"Dissipierte Energie"},"MPa·mm",
+   {en:"The area inside the load-unload loop of the step: energy that went into the specimen and did not come back (internal friction, damage). It is per mm² of specimen area; divide by h₀ for energy per volume.",
+    de:"Die Fläche innerhalb der Be- und Entlastungsschleife der Stufe: Energie, die in die Probe ging und nicht zurückkam (innere Reibung, Schädigung). Sie gilt je mm² Probenfläche; durch h₀ teilen für Energie je Volumen."}],
 ];
 function renderMethod(){
   const s = SPS[0], cfg = DATA.config;
@@ -1277,31 +1232,27 @@ function renderMethod(){
   $("#method").innerHTML = `
   <h2>${L({en:"Settings behind the numbers",de:"Einstellungen hinter den Zahlen"})}</h2>
   <p class="note">${L({
-    en:"Cycle boundaries are found by locally-adaptive peak detection, not one fixed "+
-       "threshold -- the two segmentation rows below are SAFETY FLOORS on that, not the primary "+
-       "gate.",
-    de:"Zyklusgrenzen werden durch lokal-adaptive Peak-Erkennung gefunden, nicht durch einen "+
-       "einzelnen festen Schwellenwert -- die beiden Segmentierungszeilen unten sind "+
-       "SICHERHEITSUNTERGRENZEN dafür, nicht das primäre Kriterium."})}</p>
+    en:"How the tool split the test into steps, and where it read the values.",
+    de:"Wie das Tool die Prüfung in Stufen geteilt hat und wo es die Werte abliest."})}</p>
   <div class="tw" style="max-height:none"><table class="dict"><tbody>
-    <tr><td>${L({en:"Valley depth floor",de:"Untergrenze Talstiefe"})}</td><td>${(cfg.unload_frac*100).toFixed(0)}%</td>
-      <td>${L({en:"of a candidate's OWN peak stress: its bounding valley must give back at least this much to count as a real load-unload separation, not a shoulder on the ramp toward a taller neighbour",
-        de:"des eigenen Spitzenwerts eines Kandidaten: sein umgebendes Tal muss mindestens so viel nachgeben, um als echte Trennung zwischen Be- und Entlastung zu zählen, nicht als Schulter auf dem Weg zu einem höheren Nachbarn"})}</td></tr>
-    <tr><td>${L({en:"Cycle peak floor",de:"Untergrenze Zyklusspitze"})}</td><td>${(cfg.major_cycle_frac*100).toFixed(0)}%</td>
-      <td>${L({en:`of global peak = ${fmt(cfg.major_cycle_frac*s.globalPeak,1)} MPa, a candidate below this is rejected outright regardless of its neighbours (catches near-zero contact-finding blips)`,
-        de:`der globalen Spitze = ${fmt(cfg.major_cycle_frac*s.globalPeak,1)} MPa, ein Kandidat darunter wird unabhängig von seinen Nachbarn verworfen (fängt Nahe-Null-Kontaktartefakte ab)`})}</td></tr>
+    <tr><td>${L({en:"Unload sensitivity",de:"Entlastungsempfindlichkeit"})}</td><td>${(cfg.unload_frac*100).toFixed(0)}%</td>
+      <td>${L({en:"of a step's own peak: the stress must drop by at least this much before the step counts as finished",
+        de:"der eigenen Spitze einer Stufe: die Spannung muss mindestens so weit fallen, damit die Stufe als beendet zählt"})}</td></tr>
+    <tr><td>${L({en:"Minimum cycle size",de:"Mindestzyklusgröße"})}</td><td>${(cfg.major_cycle_frac*100).toFixed(0)}%</td>
+      <td>${L({en:`of the highest stress = ${fmt(cfg.major_cycle_frac*s.globalPeak,1)} MPa: smaller load bumps are ignored, for example the machine finding contact`,
+        de:`der höchsten Spannung = ${fmt(cfg.major_cycle_frac*s.globalPeak,1)} MPa: kleinere Lastspitzen werden ignoriert, zum Beispiel das Anfahren der Maschine`})}</td></tr>
     <tr><td>${L({en:"Stiffness window (common band)",de:"Steifigkeitsfenster (gemeinsames Fenster)"})}</td><td>${fmt(s.stiffLo,1)}-${fmt(s.stiffHi,1)} MPa</td>
-      <td>${L({en:"auto-located once on the reference (smallest-peak) cycle's own most-linear region, reused as this same absolute window on every cycle",
-        de:"einmalig im linearsten Bereich des Referenzzyklus (kleinste Spitzenspannung) bestimmt, danach als dasselbe absolute Fenster auf jeden Zyklus angewendet"})}</td></tr>
+      <td>${L({en:"found once on the straightest part of the first step's loading curve, then used in every step",
+        de:"einmal im geradesten Teil der Belastungskurve der ersten Stufe bestimmt, dann in jeder Stufe verwendet"})}</td></tr>
     <tr><td>${L({en:"Stiffness window (relative band)",de:"Steifigkeitsfenster (eigenes Fenster)"})}</td><td>${(cfg.stiff_lo_frac*100).toFixed(0)}-${(cfg.stiff_hi_frac*100).toFixed(0)}%</td>
-      <td>${L({en:"of each cycle's own peak, the window the relative-band stiffness is fitted over",
-        de:"der eigenen Spitze jedes Zyklus, das Fenster für die Steifigkeit im eigenen Fenster"})}</td></tr>
+      <td>${L({en:"of each step's own peak",
+        de:"der eigenen Spitze jeder Stufe"})}</td></tr>
     <tr><td>${L({en:"Reference stress",de:"Referenzspannung"})}</td><td>${(cfg.residual_stress_frac*100).toFixed(0)}%</td>
-      <td>${L({en:`of global peak = ${fmt(s.residStress,1)} MPa, above the contact-loss baseline -- the one reference stress, used both for permanent deformation and for cross-cycle comparison`,
-        de:`der globalen Spitze = ${fmt(s.residStress,1)} MPa, oberhalb der Kontaktverlust-Grundlinie -- die eine Referenzspannung, verwendet sowohl für die bleibende Verformung als auch für den Zyklenvergleich`})}</td></tr>
-    <tr><td>${L({en:"Dwell tolerance",de:"Haltetoleranz"})}</td><td>${(cfg.hold_tol_frac*100).toFixed(1)}%</td>
-      <td>${L({en:"of cycle peak, stress within this band counts as held",
-        de:"der Zyklusspitze, Spannung innerhalb dieses Bandes zählt als gehalten"})}</td></tr>
+      <td>${L({en:`of the highest stress = ${fmt(s.residStress,1)} MPa: the low stress at which total deformation is read, on loading after each step's rest. Low enough to be below every step, high enough to be clear of the noise near zero`,
+        de:`der höchsten Spannung = ${fmt(s.residStress,1)} MPa: die niedrige Spannung, bei der die Gesamtverformung abgelesen wird, beim Belasten nach der Pause jeder Stufe. Niedrig genug für jede Stufe, hoch genug über dem Rauschen nahe null`})}</td></tr>
+    <tr><td>${L({en:"Hold detection tolerance",de:"Toleranz für Halteerkennung"})}</td><td>${(cfg.hold_tol_frac*100).toFixed(1)}%</td>
+      <td>${L({en:"of the step's peak: stress within this band counts as held (used for creep)",
+        de:"der Spitze der Stufe: Spannung innerhalb dieses Bandes zählt als gehalten (für das Kriechen)"})}</td></tr>
   </tbody></table></div>
 
   <h2>${L({en:"What each column means",de:"Was jede Spalte bedeutet"})}</h2>
@@ -1313,7 +1264,7 @@ function renderMethod(){
   <ul>
     <li><strong>${L({en:`${fmt(s.globalPeak,1)} MPa is the maximum applied stress, not a strength.`,
         de:`${fmt(s.globalPeak,1)} MPa ist die maximal aufgebrachte Spannung, keine Festigkeit.`})}</strong>
-      ${L({en:"It is the top step of the programmed schedule, and the specimen unloaded normally. A UCS figure needs loading to fracture.",
+      ${L({en:"It is the top step of the test programme, and the specimen unloaded normally. A compressive strength needs loading to failure.",
         de:"Das ist die oberste Stufe des programmierten Ablaufs, und die Probe wurde normal entlastet. Eine Druckfestigkeitskennzahl erfordert eine Belastung bis zum Bruch."})}</li>
     <li><strong>${L({en:"There is no creep rate.",de:"Es gibt keine Kriechrate."})}</strong>
       ${L({en:"The export carries no time channel, so the dwell is measured in samples. A rate in mm/s needs a time channel enabled at export, one setting on the machine.",

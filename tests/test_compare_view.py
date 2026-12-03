@@ -176,3 +176,19 @@ def test_compare_starts_with_two_groups_however_many_materials(
     at = _run(monkeypatch, workspace)
     assert not at.exception
     assert at.number_input[0].value == 2
+
+
+def test_total_deformation_is_compared_in_percent_when_every_specimen_has_h0(
+    monkeypatch, workspace, series_file, four_specimen_file
+):
+    """% of h0 is the fair unit between different thicknesses and is what
+    the Results chart shows; Compare must use it too."""
+    ws = Workspace.at(workspace).ensure()
+    ingest([series_file], ws, material="MatA")
+    ingest([four_specimen_file], ws, material="MatB")
+
+    at = _run(monkeypatch, workspace)
+    assert not at.exception
+    names = [c.split(" @ ")[0] for c in at.dataframe[0].value.columns]
+    assert "Total deformation (%)" in names
+    assert "Total deformation (mm)" not in names

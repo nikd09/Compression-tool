@@ -8,6 +8,7 @@ one material does not have to drag its whole mean into the comparison."""
 from __future__ import annotations
 
 import html
+from dataclasses import replace
 
 import altair as alt
 import pandas as pd
@@ -16,7 +17,7 @@ import streamlit as st
 from .. import knowledge_base
 from ..curve_cache import curve_cache_path_for, read_curve_cache
 from ..persistence import Workspace
-from ..schema import column_label_de, user_facing_cycle_columns
+from ..schema import CYCLE_BY_KEY, column_label_de, user_facing_cycle_columns
 from ..compare_export import compare_workbook
 from ..naming import specimen_name, specimen_names
 from .common import CATEGORICAL_LIGHT, connect_readonly, dashboard_lang, dot
@@ -175,6 +176,22 @@ def _metric_label(col, lang: str) -> str:
     return column_label_de(col) if lang == "de" else col.label
 
 
+def _compare_columns(df: pd.DataFrame) -> list:
+    """The six headline properties as Compare shows them. Total deformation
+    is given in % of h0 -- the form that stays fair between specimens of
+    different thickness, and the one the Results chart uses -- as long as
+    every specimen in view has a thickness; otherwise in mm."""
+    has_strain = "MaxStrain_pct" in df.columns and df["MaxStrain_pct"].notna().any()
+    cols = [c for c in user_facing_cycle_columns(has_strain) if c.key != "Cycle" and c.key in df.columns]
+    pct = "PermDef_cumulative_pct"
+    if pct in df.columns and "specimen_id" in df.columns:
+        have = df.groupby("specimen_id")[pct].apply(lambda v: v.notna().any())
+        if bool(have.all()):
+            cols = [replace(CYCLE_BY_KEY[pct], internal=False) if c.key == "PermDef_cumulative_mm" else c
+                    for c in cols]
+    return cols
+
+
 def _headline_summary_table(
     df: pd.DataFrame, groups: list[dict], has_strain: bool, L, lang: str = "en",
 ) -> pd.DataFrame:
@@ -187,7 +204,7 @@ def _headline_summary_table(
     Metric dropdown are trimmed to; this table is not a way to bring back
     the supporting/detail columns that were removed everywhere else.
     """
-    headline = [c for c in user_facing_cycle_columns(has_strain) if c.key != "Cycle"]
+    headline = _compare_columns(df)
     # Groups tested to different peaks (e.g. 350 vs 400 MPa) are compared at
     # the highest stress step EVERY group has a value for, per property, so a
     # 350 MPa value is never set against a 400 MPa one. Total deformation can
@@ -524,10 +541,7 @@ def render(ws: Workspace) -> None:
         return
 
     has_strain = "MaxStrain_pct" in df.columns and df["MaxStrain_pct"].notna().any()
-    options = [
-        c for c in user_facing_cycle_columns(has_strain)
-        if c.key in df.columns and c.key not in ("Cycle",)
-    ]
+    options = _compare_columns(df)
     metric = st.selectbox(
         L("metric_label"), options, format_func=lambda c: f"{_metric_label(c, lang)} ({c.unit})" if c.unit else _metric_label(c, lang),
     )
