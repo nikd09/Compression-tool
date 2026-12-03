@@ -16,9 +16,9 @@ import streamlit as st
 
 from .. import knowledge_base
 from ..curve_cache import curve_cache_path_for, read_curve_cache
-from ..persistence import Workspace
+from ..persistence import Workspace, read_json
 from ..schema import CYCLE_BY_KEY, column_label_de, user_facing_cycle_columns
-from ..compare_export import compare_workbook
+from ..compare_export import comparison_file_name, compare_workbook
 from ..naming import specimen_name, specimen_names
 from ..normalise import LABELS_DE as NORMALISED_LABELS_DE, add_normalised, normalised_columns
 from .common import CATEGORICAL_LIGHT, connect_readonly, dashboard_lang, dot
@@ -203,6 +203,23 @@ def _metric_label(col, lang: str) -> str:
     if lang == "de":
         return NORMALISED_LABELS_DE.get(col.key) or column_label_de(col)
     return col.label
+
+
+def _warnings_for(ws: Workspace, spec_by_id: dict, ids: list, lang: str) -> dict:
+    """Each specimen's warnings from its saved record, in the page language."""
+    out: dict = {}
+    for sid in dict.fromkeys(ids):
+        path = spec_by_id.get(sid, {}).get("json_path")
+        if not path:
+            continue
+        try:
+            items = read_json(ws.root / path).get("analysis", {}).get("warnings", [])
+        except (OSError, ValueError):
+            continue
+        out[sid] = [{"severity": w.get("severity"),
+                     "message": (w.get("message_de") if lang == "de" else None) or w.get("message", "")}
+                    for w in items]
+    return out
 
 
 def _follow_material(i: int, name_key: str, filter_key: str, generic: str,
@@ -701,12 +718,19 @@ def render(ws: Workspace) -> None:
         _headline_summary_table(df, groups, has_strain, L, lang, cols=options),
         use_container_width=True, hide_index=True,
     )
+    # Built only when the button is clicked (Streamlit runs the callable
+    # then), so the page itself stays fast.
+    def _build_xlsx(df=df.copy(), groups=[dict(g) for g in groups], options=list(options)):
+        return compare_workbook(
+            df, groups, spec_by_id, lang, columns=options,
+            label_fn=lambda c: _metric_label(c, lang), normalised=normalised,
+            warnings_by_id=_warnings_for(ws, spec_by_id, [s for g in groups for s in g["ids"]], lang),
+        )
+
     st.download_button(
         L("download_xlsx"),
-        data=compare_workbook(df, groups, spec_by_id, lang, columns=options,
-                              label_fn=lambda c: _metric_label(c, lang)),
-        file_name=("Vergleich" if lang == "de" else "comparison")
-                  + ("_normalised" if normalised else "") + ".xlsx",
+        data=_build_xlsx,
+        file_name=comparison_file_name([g["name"] for g in groups], lang, normalised),
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         help=L("download_help"), icon=":material/download:",
     )
