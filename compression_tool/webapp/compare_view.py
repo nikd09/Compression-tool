@@ -70,13 +70,10 @@ _T = {
     "all_materials": {"en": "All materials", "de": "Alle Materialien"},
     "group_n": {"en": "Group {n}", "de": "Gruppe {n}"},
     "name_help": {
-        "en": "Labels this group in the chart legend and the membership list "
-              "below. It has no effect on which specimens are in the group, only "
-              "how this group reads once specimens are picked below.",
-        "de": "Beschriftet diese Gruppe in der Diagrammlegende und der "
-              "Mitgliederliste unten. Hat keinen Einfluss darauf, welche Proben "
-              "in der Gruppe sind, nur darauf, wie die Gruppe angezeigt wird, "
-              "sobald unten Proben ausgewählt sind."},
+        "en": "The group's name in the chart legend and the table. It follows the material "
+              "you pick below; type your own name to keep it.",
+        "de": "Der Name der Gruppe in der Diagrammlegende und der Tabelle. Er folgt dem "
+              "unten gewählten Material; einen eigenen Namen eintippen, um ihn zu behalten."},
     "material_filter_help": {
         "en": "Narrows the specimen list below to one material. Switching this "
               "clears this group's current pick, so a specimen from a material "
@@ -206,6 +203,19 @@ def _metric_label(col, lang: str) -> str:
     if lang == "de":
         return NORMALISED_LABELS_DE.get(col.key) or column_label_de(col)
     return col.label
+
+
+def _follow_material(i: int, name_key: str, filter_key: str, generic: str,
+                     all_label: str, first_material) -> None:
+    """When a group's material changes, its name follows -- unless the user
+    has typed a name of their own, which is never overwritten."""
+    prev_key = f"cmp_prev_filter_{i}"
+    previous = st.session_state.get(prev_key, first_material)
+    new = st.session_state.get(filter_key)
+    current = (st.session_state.get(name_key) or "").strip()
+    if current in ("", generic, previous or "", all_label):
+        st.session_state[name_key] = generic if new == all_label else new
+    st.session_state[prev_key] = new
 
 
 def _compare_columns(df: pd.DataFrame) -> list:
@@ -507,16 +517,22 @@ def render(ws: Workspace) -> None:
                     f"{L('group_n', n=i + 1)}</span>",
                     unsafe_allow_html=True,
                 )
+                name_key, filter_key = f"cmp_name_{i}", f"cmp_material_filter_{i}"
+                auto_name = default_material or L("group_n", n=i + 1)
+                if name_key not in st.session_state:
+                    st.session_state[name_key] = auto_name
                 name = st.text_input(
-                    "Name", value=default_material or L("group_n", n=i + 1),
-                    key=f"cmp_name_{i}", label_visibility="collapsed",
+                    "Name", key=name_key, label_visibility="collapsed",
                     help=L("name_help"),
                 )
                 filter_choice = st.selectbox(
                     "Material filter", material_options,
                     index=material_options.index(default_material) if default_material else 0,
-                    key=f"cmp_material_filter_{i}", label_visibility="collapsed",
+                    key=filter_key, label_visibility="collapsed",
                     help=L("material_filter_help"),
+                    on_change=_follow_material, args=(i, name_key, filter_key,
+                                                      L("group_n", n=i + 1), _ALL_MATERIALS,
+                                                      default_material),
                 )
                 if filter_choice == _ALL_MATERIALS:
                     filtered_ids, default_ids = all_ids, []

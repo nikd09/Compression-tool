@@ -229,3 +229,19 @@ def test_compare_switches_to_normalised_values(
     names = [c.split(" @ ")[0] for c in at.dataframe[0].value.columns]
     assert "Modulus (common band) (MPa)" in names
     assert "Energy dissipated per volume (MJ/m³)" in names
+
+
+def test_group_name_follows_the_material_unless_typed(monkeypatch, workspace, single_file, series_file, four_specimen_file):
+    ws = Workspace.at(workspace).ensure()
+    ingest([single_file], ws, material="MatA")
+    ingest([series_file], ws, material="MatB")
+    ingest([four_specimen_file], ws, material="MatC")
+    at = _run(monkeypatch, workspace)
+    assert at.text_input(key="cmp_name_0").value == "MatA"
+    at.selectbox(key="cmp_material_filter_0").set_value("MatC").run()
+    assert not at.exception
+    assert at.text_input(key="cmp_name_0").value == "MatC"
+    # a name the user typed stays when the material changes
+    at.text_input(key="cmp_name_0").set_value("Batch 7").run()
+    at.selectbox(key="cmp_material_filter_0").set_value("MatB").run()
+    assert at.text_input(key="cmp_name_0").value == "Batch 7"
