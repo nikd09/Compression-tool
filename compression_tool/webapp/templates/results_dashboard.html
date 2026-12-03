@@ -1129,6 +1129,9 @@ function expand(i){
   $("#dlg-why").textContent=L(p.why)||"";
   $("#dlg-acts").innerHTML =
     actBtn("copy",L(UI.copyPng))+actBtn("png",L(UI.downloadPng))+actBtn("close",L(UI.closeLbl));
+  /* An open dialog is drawn above everything else on the page, whatever its
+     z-index, so the hover box has to live inside it while it is open. */
+  dlg.appendChild(tip);
   if(!dlg.open) dlg.showModal();
   drawExpanded();
 }
@@ -1140,7 +1143,7 @@ $("#dlg-acts").addEventListener("click",async ev=>{
   else dlg.close();
 });
 dlg.addEventListener("click",ev=>{ if(ev.target===dlg) dlg.close(); });
-dlg.addEventListener("close",()=>{ openIndex=null; hideTip(); });
+dlg.addEventListener("close",()=>{ openIndex=null; hideTip(); document.body.appendChild(tip); });
 let rsz;
 addEventListener("resize",()=>{ clearTimeout(rsz);
   rsz=setTimeout(()=>{ if(dlg.open) drawExpanded(); },120); });

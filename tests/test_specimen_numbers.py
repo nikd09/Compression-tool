@@ -123,3 +123,12 @@ def test_old_records_without_a_number_still_get_a_readable_name():
     spec = {"material": "TALC050AN1", "label": "Druckversuch Mehrstufen_TALC050AN1_S2"}
     assert specimen_name(spec) == "S2"
     assert specimen_name(spec, with_material=True) == "TALC050AN1 · S2"
+
+
+def test_names_never_come_from_the_file_name_before_saving():
+    """In the Ingest preview there is no stored number yet: the name is the
+    specimen's own number in the export, never a piece of the file name."""
+    spec = {"material": "MPSS048GG_30013699", "number": None, "number_in_file": 2,
+            "label": "MPSS048GG_20261201_30013699_Mehrstufiger Druckversuch1_S2"}
+    assert specimen_name(spec) == "S2"
+    assert specimen_name(spec, with_material=True) == "MPSS048GG_30013699 · S2"

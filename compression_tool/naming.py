@@ -78,16 +78,23 @@ def specimen_name(spec, with_material: bool = False) -> str:
     """The name shown for a specimen everywhere: 'S4', or 'SM100CG · S4'
     where several materials are on screen. Built from the material name and
     the stored specimen number (specimen_numbers.py), never from the file
-    name. A record saved before numbering existed falls back to a short
-    form of its label until the run is re-analysed."""
+    name. Before a number is stored (the Ingest preview, or a record saved
+    before numbering existed) the specimen's own number in the export is
+    used instead."""
     get = spec.get if hasattr(spec, "get") else (lambda k, d=None: getattr(spec, k, d))
     material = get("material") or ""
-    number = get("number")
-    try:
-        number = int(number) if number is not None and number == number else None
-    except (TypeError, ValueError):
-        number = None
-    core = f"S{number}" if number is not None else short_name(str(get("label") or ""), material)
+    core = None
+    for key in ("number", "number_in_file"):
+        n = get(key)
+        try:
+            if n is not None and n == n:
+                core = f"S{int(n)}"
+                break
+        except (TypeError, ValueError):
+            pass
+    if core is None:
+        m = _SAMPLE.search(str(get("label") or ""))
+        core = m.group(1).upper() if m else "S1"
     return f"{material} · {core}" if with_material and material else core
 
 

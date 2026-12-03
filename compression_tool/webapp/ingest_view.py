@@ -158,7 +158,7 @@ def _material_picker(ws: Workspace, L, *, key_suffix: str = "") -> str:
             help=L("material_help_empty"),
         )
     choice = st.selectbox(
-        L("material_label"), materials + [new_material], index=None,
+        L("material_label"), [new_material] + materials, index=None,
         key=f"ingest_material_select{key_suffix}",
         placeholder=L("material_placeholder_pick"),
         help=L("material_help_pick"),
