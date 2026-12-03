@@ -1035,7 +1035,12 @@ async function chartToPng(svgEl,title,sub,scale=2.5){
     const ink=bodyCs.color, fam=bodyCs.fontFamily;
     const t=el("text",{x:0,y:16,
       style:`fill:${ink};font-size:16px;font-weight:660;font-family:${fam}`},clone);
-    t.textContent=title;
+    // The material goes into the picture's heading: a chart pasted into a
+    // report must say which material it shows (the legend only says S1, S2).
+    t.textContent = DATA && DATA.material ? `${DATA.material} · ${title}` : title;
+    // Long names (material code + property) must not run off a small chart.
+    const fit=Math.min(16, (w-4)/(t.textContent.length*0.58));
+    t.style.fontSize=Math.max(10,fit).toFixed(1)+"px";
     if(sub){
       const st=el("text",{x:0,y:33,
         style:`fill:${ink};opacity:.62;font-size:11.5px;font-family:${fam}`},clone);
@@ -1104,7 +1109,7 @@ async function downloadChart(svgEl,title,sub){
   }
   const url=URL.createObjectURL(blob);
   const a=document.createElement("a");
-  a.href=url; a.download=`${slug(DATA.sourceFilename||"chart")}_${slug(title)}.png`;
+  a.href=url; a.download=`${slug(DATA.material||DATA.sourceFilename||"chart")}_${slug(title)}.png`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),4000);
   toast(L(UI.toastPngDownloaded));
