@@ -43,6 +43,24 @@ _SHEET = {
 }
 
 
+def _sheet_name(col, label_of, lang: str, used: set) -> str:
+    """Short sheet name (Excel allows 31 characters, no / \\ ? * [ ] :)."""
+    if col.key in _SHEET:
+        name = _SHEET[col.key][1 if lang == "de" else 0]
+    else:
+        name = label_of(col)
+        if col.unit and col.unit not in name and len(name) + len(col.unit) < 31:
+            name = f"{name} {col.unit}"
+    for ch in "/\\?*[]:":
+        name = name.replace(ch, " ")
+    name = name[:31].strip()
+    base, i = name, 2
+    while name.lower() in {u.lower() for u in used}:
+        name = f"{base[:28]} {i}"; i += 1
+    used.add(name)
+    return name
+
+
 def _stats(df: pd.DataFrame, ids: Sequence[str], key: str) -> pd.DataFrame:
     sub = df[df["specimen_id"].isin(ids)]
     rows = []
@@ -58,14 +76,19 @@ def _stats(df: pd.DataFrame, ids: Sequence[str], key: str) -> pd.DataFrame:
 
 def compare_workbook(
     df: pd.DataFrame, groups: Sequence[dict], spec_by_id: dict, lang: str = "en",
+    columns: Sequence | None = None, label_fn=None,
 ) -> bytes:
     """`df`: the cycle rows of every specimen in the groups, with a
     StressLevel_MPa column. `groups`: [{"name": ..., "ids": [...]}, ...].
     `spec_by_id`: specimen id -> its material, number and label."""
     t = lambda k: _T[k][lang]  # noqa: E731
     has_strain = "PermDef_cumulative_pct" in df.columns and df["PermDef_cumulative_pct"].notna().any()
-    cols = [c for c in excel_cycle_columns(bool(has_strain))
-            if c.key in _SHEET and c.key in df.columns]
+    if columns is None:
+        cols = [c for c in excel_cycle_columns(bool(has_strain))
+                if c.key in _SHEET and c.key in df.columns]
+    else:
+        cols = [c for c in columns if c.key in df.columns]
+    label_of = label_fn or (lambda c: _col_label(c, lang))
 
     buf = io.BytesIO()
     book = xlsxwriter.Workbook(buf, {"in_memory": True, "nan_inf_to_errors": True})
@@ -97,10 +120,11 @@ def compare_workbook(
     sheet.set_column(3, 3, 48)
 
     # --- one sheet per property ---------------------------------------------
+    used_names: set = set()
     for col in cols:
-        name = _SHEET[col.key][1 if lang == "de" else 0]
+        name = _sheet_name(col, label_of, lang, used_names)
         sheet = book.add_worksheet(name)
-        label = _col_label(col, lang) + (f" ({col.unit})" if col.unit else "")
+        label = label_of(col) + (f" ({col.unit})" if col.unit else "")
         sheet.write(0, 0, label, title)
         stats = {g["name"]: _stats(df, g["ids"], col.key) for g in groups}
         levels = sorted({s for st in stats.values() for s in st["stress"]})

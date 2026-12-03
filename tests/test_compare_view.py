@@ -192,3 +192,40 @@ def test_total_deformation_is_compared_in_percent_when_every_specimen_has_h0(
     names = [c.split(" @ ")[0] for c in at.dataframe[0].value.columns]
     assert "Total deformation (%)" in names
     assert "Total deformation (mm)" not in names
+
+
+def test_normalised_values_are_the_stored_values_scaled_by_h0(workspace, series_file):
+    """Modulus = stiffness x h0, strain = displacement / h0 x 100, energy per
+    volume = energy / h0 -- nothing else, nothing measured anew."""
+    import pandas as pd
+    from compression_tool import knowledge_base as kb
+    from compression_tool.normalise import add_normalised
+    ws = Workspace.at(workspace).ensure()
+    ingest([series_file], ws, material="MatA")
+    conn = kb.connect(ws.db_path)
+    ids = list(kb.list_specimens(conn)["specimen_id"])
+    df = add_normalised(kb.cycles_for_specimens(conn, ids))
+    h0 = pd.to_numeric(df["h0_mm"])
+    assert (df["Modulus_common_MPa"] - df["Stiffness_common_MPa_per_mm"] * h0).abs().max() < 1e-6
+    assert (df["MaxStrain_norm_pct"] - df["MaxDisp_mm"] / h0 * 100).abs().max() < 1e-9
+    assert (df["Energy_norm_MJ_m3"] - df["Energy_dissipated_MPa_mm"] / h0).abs().max() < 1e-9
+    # the stored % twin agrees with the recomputed one
+    ok = df["PermDef_cumulative_pct"].notna()
+    assert (df.loc[ok, "PermDef_norm_pct"] - df.loc[ok, "PermDef_cumulative_pct"]).abs().max() < 1e-9
+
+
+def test_compare_switches_to_normalised_values(
+    monkeypatch, workspace, series_file, four_specimen_file
+):
+    ws = Workspace.at(workspace).ensure()
+    ingest([series_file], ws, material="MatA")
+    ingest([four_specimen_file], ws, material="MatB")
+    at = _run(monkeypatch, workspace)
+    assert not at.exception
+    names = [c.split(" @ ")[0] for c in at.dataframe[0].value.columns]
+    assert "Stiffness (common band) (MPa/mm)" in names
+    at.radio(key="cmp_basis").set_value(1).run()
+    assert not at.exception
+    names = [c.split(" @ ")[0] for c in at.dataframe[0].value.columns]
+    assert "Modulus (common band) (MPa)" in names
+    assert "Energy dissipated per volume (MJ/m³)" in names

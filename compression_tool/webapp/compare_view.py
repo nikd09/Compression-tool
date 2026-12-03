@@ -20,6 +20,7 @@ from ..persistence import Workspace
 from ..schema import CYCLE_BY_KEY, column_label_de, user_facing_cycle_columns
 from ..compare_export import compare_workbook
 from ..naming import specimen_name, specimen_names
+from ..normalise import LABELS_DE as NORMALISED_LABELS_DE, add_normalised, normalised_columns
 from .common import CATEGORICAL_LIGHT, connect_readonly, dashboard_lang, dot
 
 MAX_GROUPS = 6  # the categorical palette's practical ceiling for a compare view
@@ -98,6 +99,35 @@ _T = {
     "no_cycles": {"en": "No cycles for the selected specimens.",
         "de": "Keine Zyklen für die ausgewählten Proben."},
     "metric_label": {"en": "Metric", "de": "Kennzahl"},
+    "basis_label": {"en": "Values", "de": "Werte"},
+    "basis_specimen": {"en": "Per specimen (mm, MPa/mm)", "de": "Je Probe (mm, MPa/mm)"},
+    "basis_normalised": {"en": "Normalised to thickness (%, MPa)", "de": "Auf die Dicke bezogen (%, MPa)"},
+    "basis_help": {
+        "en": "Per specimen: what this layer, at its thickness, does (for tolerance questions). "
+              "Normalised: divided or multiplied by the thickness h₀, so materials of different "
+              "thickness can be compared. Stiffness × h₀ = modulus in MPa; displacement and creep "
+              "÷ h₀ = % of h₀; energy ÷ h₀ = energy per volume.",
+        "de": "Je Probe: was diese Schicht bei ihrer Dicke tut (für Toleranzfragen). Bezogen: "
+              "durch die Dicke h₀ geteilt oder damit multipliziert, damit Materialien "
+              "unterschiedlicher Dicke vergleichbar sind. Steifigkeit × h₀ = Modul in MPa; Weg und "
+              "Kriechen ÷ h₀ = % von h₀; Energie ÷ h₀ = Energie je Volumen."},
+    "basis_no_h0": {
+        "en": "Values per specimen. Normalising to thickness needs a thickness h₀ for every specimen.",
+        "de": "Werte je Probe. Der Bezug auf die Dicke braucht eine Dicke h₀ für jede Probe."},
+    "thickness_note": {
+        "en": "The specimens have different thicknesses ({lo}–{hi} mm). A thinner specimen shows a "
+              "higher stiffness in MPa/mm and less displacement even if the material is the same. "
+              "To compare the materials themselves, choose 'Normalised to thickness' above.",
+        "de": "Die Proben haben unterschiedliche Dicken ({lo}–{hi} mm). Eine dünnere Probe zeigt "
+              "eine höhere Steifigkeit in MPa/mm und weniger Weg, auch wenn das Material gleich ist. "
+              "Um die Materialien selbst zu vergleichen, oben „Auf die Dicke bezogen“ wählen."},
+    "thickness_note_norm": {
+        "en": "The specimens have different thicknesses ({lo}–{hi} mm); the values are normalised to "
+              "it. For thin layers some thickness effect remains (a thinner layer still looks a "
+              "little stiffer), so compare at equal thickness where you can.",
+        "de": "Die Proben haben unterschiedliche Dicken ({lo}–{hi} mm); die Werte sind darauf "
+              "bezogen. Bei dünnen Schichten bleibt ein Rest des Dickeneinflusses (eine dünnere "
+              "Schicht wirkt etwas steifer), daher wenn möglich bei gleicher Dicke vergleichen."},
     "download_xlsx": {"en": "Download comparison (Excel)", "de": "Vergleich herunterladen (Excel)"},
     "download_help": {
         "en": "All six properties per group and stress step: mean, SD and number of values, plus which specimens are in each group.",
@@ -173,7 +203,9 @@ def _decimals(fmt: str) -> int:
 
 
 def _metric_label(col, lang: str) -> str:
-    return column_label_de(col) if lang == "de" else col.label
+    if lang == "de":
+        return NORMALISED_LABELS_DE.get(col.key) or column_label_de(col)
+    return col.label
 
 
 def _compare_columns(df: pd.DataFrame) -> list:
@@ -194,6 +226,7 @@ def _compare_columns(df: pd.DataFrame) -> list:
 
 def _headline_summary_table(
     df: pd.DataFrame, groups: list[dict], has_strain: bool, L, lang: str = "en",
+    cols: list | None = None,
 ) -> pd.DataFrame:
     """One row per group, every headline metric side by side, averaged over
     the group's specimens at the highest stress step all groups have a value
@@ -204,7 +237,7 @@ def _headline_summary_table(
     Metric dropdown are trimmed to; this table is not a way to bring back
     the supporting/detail columns that were removed everywhere else.
     """
-    headline = _compare_columns(df)
+    headline = cols if cols is not None else _compare_columns(df)
     # Groups tested to different peaks (e.g. 350 vs 400 MPa) are compared at
     # the highest stress step EVERY group has a value for, per property, so a
     # 350 MPa value is never set against a 400 MPa one. Total deformation can
@@ -541,10 +574,34 @@ def render(ws: Workspace) -> None:
         return
 
     has_strain = "MaxStrain_pct" in df.columns and df["MaxStrain_pct"].notna().any()
-    options = _compare_columns(df)
-    metric = st.selectbox(
-        L("metric_label"), options, format_func=lambda c: f"{_metric_label(c, lang)} ({c.unit})" if c.unit else _metric_label(c, lang),
+
+    # Per specimen (mm, MPa/mm) or normalised to thickness (%, MPa). Per
+    # specimen stays the default: for tolerance questions the displacement of
+    # THIS layer is what counts. Normalised needs h0 for every specimen.
+    add_normalised(df)
+    h0_by_spec = pd.to_numeric(df.groupby("specimen_id")["h0_mm"].first(), errors="coerce") \
+        if "h0_mm" in df.columns else pd.Series(dtype=float)
+    all_h0 = bool(len(h0_by_spec)) and bool(h0_by_spec.notna().all())
+    normalised = False
+    if all_h0:
+        basis = st.radio(
+            L("basis_label"), [0, 1], horizontal=True, key="cmp_basis", help=L("basis_help"),
+            format_func=lambda i: L("basis_normalised") if i else L("basis_specimen"),
+        )
+        normalised = basis == 1
+    else:
+        st.caption(L("basis_no_h0"))
+    if all_h0 and h0_by_spec.max() > 1.05 * h0_by_spec.min():
+        lo, hi = f"{h0_by_spec.min():.3f}", f"{h0_by_spec.max():.3f}"
+        st.info(L("thickness_note_norm" if normalised else "thickness_note", lo=lo, hi=hi),
+                icon=":material/straighten:")
+
+    options = normalised_columns() if normalised else _compare_columns(df)
+    pos = st.selectbox(
+        L("metric_label"), list(range(len(options))), key="cmp_metric_pos",
+        format_func=lambda i: f"{_metric_label(options[i], lang)} ({options[i].unit})" if options[i].unit else _metric_label(options[i], lang),
     )
+    metric = options[pos]
 
     df["StressLevel_MPa"] = _stress_level(df["PeakStress_MPa"])
     agg = _metric_by_stress(df, groups, metric.key)
@@ -625,13 +682,15 @@ def render(ws: Workspace) -> None:
     st.markdown(f"##### {L('summary_heading')}")
     st.caption(L("summary_caption"))
     st.dataframe(
-        _headline_summary_table(df, groups, has_strain, L, lang),
+        _headline_summary_table(df, groups, has_strain, L, lang, cols=options),
         use_container_width=True, hide_index=True,
     )
     st.download_button(
         L("download_xlsx"),
-        data=compare_workbook(df, groups, spec_by_id, lang),
-        file_name="comparison_de.xlsx" if lang == "de" else "comparison.xlsx",
+        data=compare_workbook(df, groups, spec_by_id, lang, columns=options,
+                              label_fn=lambda c: _metric_label(c, lang)),
+        file_name=("Vergleich" if lang == "de" else "comparison")
+                  + ("_normalised" if normalised else "") + ".xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         help=L("download_help"), icon=":material/download:",
     )
