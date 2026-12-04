@@ -52,12 +52,12 @@ def single_payload(workspace, single_file):
 def test_workbook_has_the_expected_sheets(tmp_path, single_payload):
     path = write_workbook([single_payload], tmp_path / "out.xlsx")
     book = load_workbook(path)
-    assert book.sheetnames == ["Summary", "Cycles", "Data dictionary", "Config", "Traceability"]
+    assert book.sheetnames == ["Summary", "Values per step", "All values", "About this file"]
 
 
 def test_cycle_headers_carry_units(tmp_path, single_payload):
     path = write_workbook([single_payload], tmp_path / "out.xlsx")
-    headers = [c.value for c in load_workbook(path)["Cycles"][1]]
+    headers = [c.value for c in load_workbook(path)["All values"][1]]
 
     # Exactly the six headline metrics (plus Cycle) are user-facing now --
     # everything else (fit n/R2/quality, hold detected/length, the
@@ -81,7 +81,7 @@ def test_detail_columns_are_gone_from_the_cycles_sheet(tmp_path, single_payload)
     """The columns explicitly asked to be removed must not survive under
     any header spelling, in either language."""
     path = write_workbook([single_payload], tmp_path / "out.xlsx")
-    headers = {str(c.value) for c in load_workbook(path)["Cycles"][1] if c.value}
+    headers = {str(c.value) for c in load_workbook(path)["All values"][1] if c.value}
 
     removed_substrings = (
         "points", "R2", "quality", "Hold detected", "Hold length",
@@ -104,7 +104,7 @@ def test_per_sample_column_is_not_called_a_rate(single_payload):
 
 def test_cycle_rows_match_the_record(tmp_path, single_payload):
     path = write_workbook([single_payload], tmp_path / "out.xlsx")
-    sheet = load_workbook(path)["Cycles"]
+    sheet = load_workbook(path)["All values"]
     headers = [c.value for c in sheet[1]]
     rows = list(sheet.iter_rows(min_row=2, values_only=True))
 
@@ -117,7 +117,7 @@ def test_cycle_rows_match_the_record(tmp_path, single_payload):
 
 def test_multi_specimen_workbook_labels_each_row(tmp_path, payloads):
     path = write_workbook(payloads, tmp_path / "run.xlsx")
-    sheet = load_workbook(path)["Cycles"]
+    sheet = load_workbook(path)["All values"]
 
     assert sheet.cell(row=1, column=1).value == "Specimen"
     labels = {sheet.cell(row=r, column=1).value for r in range(2, sheet.max_row + 1)}
@@ -131,7 +131,7 @@ def test_summary_compares_specimens_side_by_side(tmp_path, payloads):
 
     header = [c.value for c in sheet[3]]
     assert header[0] == "Field"
-    assert set(header[1:]) == set(short_names(p["specimen"]["label"] for p in payloads))
+    assert set(h for h in header[1:] if h) == set(short_names(p["specimen"]["label"] for p in payloads))
 
     fields = {sheet.cell(row=r, column=1).value for r in range(4, sheet.max_row + 1)}
     assert "Specimen height h0 (mm)" in fields
@@ -144,7 +144,7 @@ def test_data_dictionary_explains_the_traps(tmp_path, single_payload):
     columns apart and must not mistake permanent deformation for compression
     set."""
     path = write_workbook([single_payload], tmp_path / "out.xlsx")
-    sheet = load_workbook(path)["Data dictionary"]
+    sheet = load_workbook(path)["About this file"]
     text = "\n".join(
         str(v) for row in sheet.iter_rows(values_only=True) for v in row if v
     )
@@ -157,7 +157,7 @@ def test_data_dictionary_explains_the_traps(tmp_path, single_payload):
 
 def test_config_sheet_records_the_settings(tmp_path, single_payload):
     path = write_workbook([single_payload], tmp_path / "out.xlsx")
-    sheet = load_workbook(path)["Config"]
+    sheet = load_workbook(path)["About this file"]
     pairs = {
         sheet.cell(row=r, column=1).value: sheet.cell(row=r, column=2).value
         for r in range(4, sheet.max_row + 1)
@@ -171,7 +171,7 @@ def test_config_sheet_records_the_settings(tmp_path, single_payload):
 def test_strain_columns_are_absent_without_h0(tmp_path, single_payload):
     assert single_payload["analysis"]["has_strain"] is False
     path = write_workbook([single_payload], tmp_path / "out.xlsx")
-    headers = [c.value for c in load_workbook(path)["Cycles"][1]]
+    headers = [c.value for c in load_workbook(path)["All values"][1]]
 
     assert not any("strain" in str(h).lower() for h in headers if h)
     assert not any(str(h).endswith("(%)") for h in headers if h)
@@ -182,7 +182,7 @@ def test_only_total_deformation_gets_a_percent_column_with_h0(tmp_path, payloads
     the app's chart uses); no other strain column is added."""
     assert payloads[0]["analysis"]["has_strain"] is True
     path = write_workbook(payloads, tmp_path / "run.xlsx")
-    headers = [c.value for c in load_workbook(path)["Cycles"][1]]
+    headers = [c.value for c in load_workbook(path)["All values"][1]]
 
     assert [h for h in headers if h and str(h).endswith("(%)")] == ["Total deformation (%)"]
     assert headers.index("Total deformation (%)") == headers.index("Total deformation (mm)") + 1
@@ -226,7 +226,7 @@ def test_csv_matches_the_workbook_columns(tmp_path, single_payload):
     csv_path = write_csv([single_payload], tmp_path / "out.csv")
     frame = pd.read_csv(csv_path)
     headers = [c.value for c in load_workbook(
-        write_workbook([single_payload], tmp_path / "out.xlsx"))["Cycles"][1]]
+        write_workbook([single_payload], tmp_path / "out.xlsx"))["All values"][1]]
 
     assert list(frame.columns) == [h for h in headers if h]
     assert len(frame) == len(single_payload["cycles"])
@@ -296,10 +296,10 @@ def test_workbook_labels_filename_and_path_separately(tmp_path, single_payload):
 
     assert "Source file" in labels
     # The ingest machine's local path means nothing to another reader, and
-    # the check number / archived copy live on the Traceability sheet.
+    # the check number / archived copy live on the About this file sheet.
     assert "Source path (ingest machine)" not in labels
     assert "Source SHA-256" not in labels
-    trace = load_workbook(path)["Traceability"]
+    trace = load_workbook(path)["About this file"]
     trace_labels = {trace.cell(row=r, column=1).value for r in range(1, trace.max_row + 1)}
     assert {"Source SHA-256", "Archived copy", "Specimen ID"} <= trace_labels
 
@@ -333,9 +333,9 @@ def test_summary_sheet_shows_each_warning_once(tmp_path, payloads):
 
     path = write_workbook(payloads, tmp_path / "run.xlsx")
     sheet = load_workbook(path)["Summary"]
-    severities = [sheet.cell(row=r, column=1).value for r in range(1, sheet.max_row + 1)
-                 if sheet.cell(row=r, column=1).value in ("CRITICAL", "CAUTION", "INFO")]
-    assert len(severities) == len(expected)
+    details = [sheet.cell(row=r, column=2).value for r in range(1, sheet.max_row + 1)]
+    for w in expected:
+        assert sum(1 for d in details if d and w["message"][:40] in str(d)) == 1
 
 
 def test_html_shows_each_warning_once(payloads):
@@ -466,9 +466,24 @@ def test_single_specimen_run_does_not_duplicate_the_workbook(workspace, single_f
 
 def test_cycles_sheet_gives_the_stress_step(tmp_path, payloads):
     path = write_workbook(payloads, tmp_path / "run.xlsx")
-    sheet = load_workbook(path)["Cycles"]
+    sheet = load_workbook(path)["All values"]
     headers = [c.value for c in sheet[1]]
     col = headers.index("Stress step (MPa)")
     peaks = [c["PeakStress_MPa"] for p in payloads for c in p["cycles"]]
     steps = [row[col] for row in sheet.iter_rows(min_row=2, values_only=True)]
     assert steps == [round(p / 5) * 5 for p in peaks]
+
+
+def test_results_workbook_has_checks_values_and_charts(tmp_path, payloads):
+    """Summary carries 'Check before quoting' and the bar charts; Values per
+    step has Avg / SD / scatter per property."""
+    path = write_workbook(payloads, tmp_path / "run.xlsx")
+    book = load_workbook(path)
+    labels = {book["Summary"].cell(row=r, column=1).value for r in range(1, book["Summary"].max_row + 1)}
+    assert "Check before quoting" in labels
+    values = book["Values per step"]
+    cells = {v for row in values.iter_rows(values_only=True) for v in row if isinstance(v, str)}
+    assert {"Avg", "SD", "Scatter (%)", "Stress step (MPa)"} <= cells
+    import zipfile
+    names = zipfile.ZipFile(path).namelist()
+    assert sum(n.startswith("xl/charts/chart") for n in names) >= 12

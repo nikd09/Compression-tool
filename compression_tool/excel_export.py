@@ -100,6 +100,44 @@ _EXCEL_T = {
         "en": "Warning: specimens in this workbook were analysed with different settings.",
         "de": "Achtung: Proben in dieser Arbeitsmappe wurden mit unterschiedlichen Einstellungen analysiert."},
     "trace_sheet": {"en": "Traceability", "de": "Rückverfolgbarkeit"},
+    "values_sheet": {"en": "Values per step", "de": "Werte je Stufe"},
+    "all_values_sheet": {"en": "All values", "de": "Alle Werte"},
+    "about_sheet": {"en": "About this file", "de": "Über diese Datei"},
+    "check": {"en": "Check before quoting", "de": "Vor dem Zitieren prüfen"},
+    "check_note": {"en": "Points found automatically in the data. Read them before you quote a number from this file.",
+                   "de": "Automatisch in den Daten gefundene Punkte. Vor dem Zitieren einer Zahl aus dieser Datei lesen."},
+    "what": {"en": "What", "de": "Was"},
+    "detail": {"en": "Detail", "de": "Einzelheiten"},
+    "nothing": {"en": "Nothing to report: no high scatter, no weak fits, no warnings.",
+                "de": "Nichts zu melden: keine große Streuung, keine schwachen Anpassungen, keine Warnungen."},
+    "f_scatter": {"en": "High scatter", "de": "Große Streuung"},
+    "f_scatter_d": {"en": "{prop}: the specimens differ by more than {lim:g} % at {steps} MPa (largest {cv:.0f} % at {worst:g} MPa).",
+                    "de": "{prop}: die Proben weichen um mehr als {lim:g} % ab bei {steps} MPa (am meisten {cv:.0f} % bei {worst:g} MPa)."},
+    "f_fit": {"en": "Weak stiffness fit", "de": "Schwache Steifigkeitsanpassung"},
+    "f_fit_d": {"en": "{spec}, {band}: the straight-line fit was poor at {steps} MPa. Don't quote these values.",
+                "de": "{spec}, {band}: die Geradenanpassung war schlecht bei {steps} MPa. Diese Werte nicht verwenden."},
+    "band_common": {"en": "common band", "de": "gemeinsames Fenster"},
+    "band_relative": {"en": "relative band", "de": "eigenes Fenster"},
+    "f_no_h0": {"en": "No thickness", "de": "Keine Dicke"},
+    "f_no_h0_d": {"en": "{specs}: the export has no thickness h₀, so the % values are missing.",
+                  "de": "{specs}: der Export enthält keine Dicke h₀, daher fehlen die %-Werte."},
+    "warning": {"en": "Warning from the test", "de": "Warnung aus der Prüfung"},
+    "note": {"en": "Note", "de": "Hinweis"},
+    "charts": {"en": "Charts", "de": "Diagramme"},
+    "charts_note": {"en": "One bar per specimen and stress step, Avg = mean of the specimens. Real Excel charts: copy them into PowerPoint or Word.",
+                    "de": "Ein Balken je Probe und Laststufe, Mittel = Mittelwert der Proben. Echte Excel-Diagramme: in PowerPoint oder Word kopierbar."},
+    "curves_title": {"en": "Stress-displacement curves", "de": "Spannungs-Weg-Kurven"},
+    "curves_note": {"en": "Every step of every specimen, as measured. Each loop is one step: loading, hold at the top, unloading.",
+                    "de": "Jede Stufe jeder Probe, wie gemessen. Jede Schleife ist eine Stufe: Belastung, Halten oben, Entlastung."},
+    "disp_axis": {"en": "Displacement (µm)", "de": "Weg (µm)"},
+    "stress_axis": {"en": "Stress (MPa)", "de": "Spannung (MPa)"},
+    "step_axis": {"en": "Peak stress of the step (MPa)", "de": "Spitzenspannung der Stufe (MPa)"},
+    "avg": {"en": "Avg", "de": "Mittel"},
+    "sd": {"en": "SD", "de": "SD"},
+    "scatter_pct": {"en": "Scatter (%)", "de": "Streuung (%)"},
+    "values_note": {"en": "Each property: one column per specimen, then the mean (Avg), the standard deviation (SD) and the scatter (SD ÷ Avg). Yellow: scatter above {lim:g} %.",
+                    "de": "Je Kennwert: eine Spalte je Probe, dann Mittelwert, Standardabweichung (SD) und Streuung (SD ÷ Mittelwert). Gelb: Streuung über {lim:g} %."},
+    "stress_step_head": {"en": "Stress step (MPa)", "de": "Laststufe (MPa)"},
     "trace_title": {"en": "Where these numbers come from", "de": "Woher diese Zahlen stammen"},
     "trace_fields": {"en": "Traceability fields", "de": "Felder der Rückverfolgbarkeit"},
     "yes": {"en": "yes", "de": "ja"},
@@ -452,10 +490,18 @@ def traceability_pairs(payload: dict, lang: str = "en") -> list[tuple[str, Any]]
 # ----------------------------------------------------------------------------
 
 
-def write_workbook(payloads: Sequence[dict], path: str | Path, lang: str = "en") -> Path:
+def write_workbook(payloads: Sequence[dict], path: str | Path, lang: str = "en",
+                   curves: Optional[Sequence[Optional[dict]]] = None) -> Path:
     """Write one workbook covering one or more specimens.
 
-    Sheets: Summary, Cycles, Data dictionary, Config, Traceability. (A "Statistics"
+    Sheets: Summary (the specimens, "Check before quoting", one bar chart per
+    property and the stress-displacement curves), Values per step (each
+    property per specimen with Avg, SD and scatter, chart next to it), All
+    values (the flat per-cycle table), About this file (what each column
+    means, the settings used, where the numbers come from). `curves`: the
+    curve caches in the same order as `payloads` (None where missing).
+
+    Earlier layout: Summary, Cycles, Data dictionary, Config, Traceability. (A "Statistics"
     cross-specimen sheet used to sit between Cycles and Data dictionary --
     removed entirely, since it was covering the same headline
     metrics per-cycle bar charts already show, one abstraction layer up.
@@ -511,11 +557,22 @@ def write_workbook(payloads: Sequence[dict], path: str | Path, lang: str = "en")
             num_formats[fmt] = book.add_format({"num_format": fmt})
         return num_formats[fmt]
 
-    _write_summary(book, f, payloads, lang)
+    summary, r = _write_summary(book, f, payloads, lang)
+    refs, flags = _write_values(book, f, numfmt, payloads, lang)
+    _write_checks_and_charts(book, f, summary, r, payloads, lang, refs, flags, curves)
     _write_cycles(book, f, numfmt, payloads, lang)
-    _write_dictionary(book, f, payloads, lang)
-    _write_config(book, f, payloads, lang)
-    _write_traceability(book, f, payloads, lang)
+    about = _Stack(book.add_worksheet(_t("about_sheet", lang)))
+    proxy = _OneSheet(about)
+    _write_dictionary(proxy, f, payloads, lang)
+    about.skip(2)
+    _write_config(proxy, f, payloads, lang)
+    about.skip(2)
+    _write_traceability(proxy, f, payloads, lang)
+    about.sheet.set_column(0, 0, 40)
+    about.sheet.set_column(1, 1, 28)
+    about.sheet.set_column(2, 2, 70)
+    about.sheet.set_column(3, max(3, len(payloads)), 34)
+    summary.activate()
 
     book.close()
     replace_file(tmp, path)
@@ -546,29 +603,9 @@ def _write_summary(book, f, payloads: Sequence[dict], lang: str = "en") -> None:
             value = pairs[r - row0 - 1][1] if r - row0 - 1 < len(pairs) else None
             _write_value(sheet, r, 1 + i, value, f["text"], f["num"])
 
-    # Warnings, written ONCE below every specimen column -- not per specimen,
-    # the way the fields above are. Specimens under the same config typically
-    # trip the same warnings; repeating the paragraph once per column would
-    # just be the same text side by side.
-    warnings = diagnostics.distinct(payloads)
-    if warnings:
-        r += 2
-        sheet.write(r, 0, _t("read_before_quoting", lang), f["section"])
-        last_col = max(1, len(labels))
-        for w in warnings:
-            r += 1
-            style = f["bad"] if w["severity"] == "critical" else (
-                f["warn"] if w["severity"] == "caution" else f["text"])
-            sheet.write(r, 0, w["severity"].upper(), style)
-            message = _warning_message(w, lang)
-            if last_col > 1:
-                sheet.merge_range(r, 1, r, last_col, message, f["wrap"])
-            else:
-                sheet.write(r, 1, message, f["wrap"])
-
     sheet.set_column(0, 0, 34)
-    sheet.set_column(1, len(labels), 34)
-    sheet.freeze_panes(row0 + 1, 1)
+    sheet.set_column(1, max(1, len(labels)), 30)
+    return sheet, r
 
 
 def _has_value(columns: Sequence[list[tuple[str, Any]]], idx: int) -> bool:
@@ -579,7 +616,7 @@ def _has_value(columns: Sequence[list[tuple[str, Any]]], idx: int) -> bool:
 
 
 def _write_cycles(book, f, numfmt, payloads: Sequence[dict], lang: str = "en") -> None:
-    sheet = book.add_worksheet(_t("cycles_sheet", lang))
+    sheet = book.add_worksheet(_t("all_values_sheet", lang))
     multi = len(payloads) > 1
     has_strain = any(p.get("analysis", {}).get("has_strain") for p in payloads)
     cols = excel_cycle_columns(has_strain)
@@ -730,6 +767,274 @@ def _write_traceability(book, f, payloads: Sequence[dict], lang: str = "en") -> 
     sheet.set_column(0, 0, 34)
     sheet.set_column(1, len(labels), 34)
     sheet.freeze_panes(row0 + 1, 1)
+
+
+# ----------------------------------------------------------------------------
+# Values per step, Check before quoting, charts
+# ----------------------------------------------------------------------------
+
+SCATTER_LIMIT_PCT = 15.0
+SPECIMEN_COLOURS = ["#2A78D6", "#EB6834", "#1BAF7A", "#EDA100", "#E87BA4", "#008300", "#4A3AA7", "#E34948"]
+AVG_COLOUR = "#52514E"
+
+
+def _chart_columns(has_strain: bool) -> list:
+    """The six properties as the Results page shows them: total deformation
+    in % of h0 when the thickness is known."""
+    out = []
+    for c in excel_cycle_columns(has_strain):
+        if c.key in ("Cycle", STRESS_STEP.key):
+            continue
+        if c.key == "PermDef_cumulative_mm" and has_strain:
+            continue
+        out.append(c)
+    return out
+
+
+def _step_values(payload: dict, key: str) -> dict:
+    """{stress step: value} for one specimen."""
+    out = {}
+    for row in payload.get("cycles", []):
+        step = _stress_step(row.get("PeakStress_MPa"))
+        v = row.get(key)
+        if step is not None and v is not None and v == v:
+            out[step] = float(v)
+    return out
+
+
+def _write_values(book, f, numfmt, payloads: Sequence[dict], lang: str):
+    """Values per step: per property, specimens across, Avg / SD / scatter,
+    with a bar chart next to the table. Returns the chart references and the
+    'Check before quoting' notes found on the way."""
+    sheet = book.add_worksheet(_t("values_sheet", lang))
+    sname = _t("values_sheet", lang)
+    has_strain = any(p.get("analysis", {}).get("has_strain") for p in payloads)
+    labels = _short_labels(payloads, lang)
+    cols = _chart_columns(has_strain)
+    sheet.write(0, 0, _t("values_sheet", lang), f["title"])
+    sheet.write(1, 0, _t("values_note", lang, lim=SCATTER_LIMIT_PCT), f["unit"])
+    yellow_cache: dict = {}
+
+    def yfmt(fmt):
+        if fmt not in yellow_cache:
+            yellow_cache[fmt] = book.add_format({"num_format": fmt, "bg_color": "#FFF2CC"})
+        return yellow_cache[fmt]
+
+    n = len(payloads)
+    width = 1 + n + 3
+    refs, flags = {}, []
+    r = 3
+    for col in cols:
+        per = [_step_values(p, col.key) for p in payloads]
+        steps = sorted({s for d in per for s in d})
+        top = r
+        sheet.write(r, 0, _col_header(col, lang), f["section"])
+        r += 1
+        head = r
+        sheet.write(r, 0, _t("stress_step_head", lang), f["head"])
+        for i, lab in enumerate(labels):
+            sheet.write(r, 1 + i, lab, f["head"])
+        sheet.write(r, 1 + n, _t("avg", lang), f["head"])
+        sheet.write(r, 2 + n, _t("sd", lang), f["head"])
+        sheet.write(r, 3 + n, _t("scatter_pct", lang), f["head"])
+        hot = []
+        for step in steps:
+            r += 1
+            sheet.write_number(r, 0, step, numfmt("0"))
+            vals = [d.get(step) for d in per]
+            for i, v in enumerate(vals):
+                if v is not None:
+                    sheet.write_number(r, 1 + i, v, numfmt(col.fmt))
+            got = [v for v in vals if v is not None]
+            mean = sum(got) / len(got)
+            sd = (sum((v - mean) ** 2 for v in got) / len(got)) ** 0.5 if len(got) > 1 else 0.0
+            cv = sd / abs(mean) * 100 if mean else 0.0
+            high = len(got) > 1 and cv > SCATTER_LIMIT_PCT
+            sheet.write_number(r, 1 + n, mean, yfmt(col.fmt) if high else numfmt(col.fmt))
+            sheet.write_number(r, 2 + n, sd, numfmt(col.fmt))
+            sheet.write_number(r, 3 + n, cv, yfmt("0.0") if high else numfmt("0.0"))
+            if high:
+                hot.append((step, cv))
+        if hot:
+            worst = max(hot, key=lambda h: h[1])
+            flags.append(("warn", _t("f_scatter", lang), _t(
+                "f_scatter_d", lang, prop=_col_header(col, lang), lim=SCATTER_LIMIT_PCT,
+                steps=_steps_text([h[0] for h in hot]), cv=worst[1], worst=worst[0])))
+        if steps:
+            refs[col.key] = (col, sname, head, head + len(steps))
+            sheet.insert_chart(top, width + 1, _bar_chart(book, col, sname, head, head + len(steps),
+                                                          labels, lang, 560, 300))
+        r = max(r, top + 15) + 2
+    sheet.set_column(0, 0, 16)
+    sheet.set_column(1, width - 1, 12)
+    for sh in (sheet,):
+        sh.set_landscape(); sh.set_paper(9); sh.fit_to_pages(1, 0)
+
+    # weak stiffness fits, per specimen
+    for band, kn, kr in (("band_common", "Stiffness_common_n", "Stiffness_common_r2"),
+                         ("band_relative", "Stiffness_relative_n", "Stiffness_relative_r2")):
+        for p, lab in zip(payloads, labels):
+            weak = []
+            for row in p.get("cycles", []):
+                q = stiffness_quality(row.get(kn), row.get(kr))
+                if q != "ok":
+                    step = _stress_step(row.get("PeakStress_MPa"))
+                    if step is not None:
+                        weak.append(step)
+            if weak:
+                flags.append(("warn", _t("f_fit", lang), _t("f_fit_d", lang, spec=lab, band=_t(band, lang),
+                                                          steps=_steps_text(weak))))
+    no_h0 = [lab for p, lab in zip(payloads, labels) if not p.get("specimen", {}).get("h0_mm")]
+    if no_h0:
+        flags.append(("warn", _t("f_no_h0", lang), _t("f_no_h0_d", lang, specs=", ".join(no_h0))))
+    return refs, flags
+
+
+def _steps_text(levels) -> str:
+    lv = sorted(float(v) for v in levels)
+    if len(lv) > 2 and all(abs((b - a) - (lv[1] - lv[0])) < 1e-9 for a, b in zip(lv, lv[1:])):
+        return f"{lv[0]:g}–{lv[-1]:g}"
+    return ", ".join(f"{v:g}" for v in lv)
+
+
+def _bar_chart(book, col, sname, head, last, labels, lang, width, height):
+    """One bar per specimen and stress step plus Avg, like the Results page."""
+    ch = book.add_chart({"type": "column"})
+    cats = [sname, head + 1, 0, last, 0]
+    series = list(enumerate(labels)) + [(len(labels), _t("avg", lang))]
+    for i, name in series:
+        colour = AVG_COLOUR if i == len(labels) else SPECIMEN_COLOURS[i % len(SPECIMEN_COLOURS)]
+        ch.add_series({"name": name, "categories": cats, "values": [sname, head + 1, 1 + i, last, 1 + i],
+                       "fill": {"color": colour}, "border": {"none": True}, "gap": 60})
+    ch.set_title({"name": _col_header(col, lang), "name_font": {"size": 11, "bold": True}})
+    ch.set_x_axis({"name": _t("step_axis", lang), "name_font": {"size": 9, "bold": False}, "num_font": {"size": 8}})
+    ch.set_y_axis({"name": col.unit or "", "name_font": {"size": 9, "bold": False}, "num_font": {"size": 8},
+                   "major_gridlines": {"visible": True, "line": {"color": "#E6E6E6"}}})
+    ch.set_legend({"position": "bottom", "font": {"size": 8}})
+    ch.set_size({"width": width, "height": height})
+    return ch
+
+
+def _write_checks_and_charts(book, f, sheet, r, payloads, lang, refs, flags, curves) -> None:
+    """Summary, below the specimen table: Check before quoting, the six bar
+    charts and the stress-displacement curves of every specimen."""
+    labels = _short_labels(payloads, lang)
+    items = []
+    for w in diagnostics.distinct(payloads):
+        kind = {"critical": "bad", "caution": "warn"}.get(w["severity"], "text")
+        items.append((kind, _t("warning" if w["severity"] != "info" else "note", lang), _warning_message(w, lang)))
+    items += flags
+    r += 2
+    sheet.write(r, 0, _t("check", lang), f["section"])
+    r += 1
+    sheet.write(r, 0, _t("check_note", lang), f["unit"])
+    last_col = max(4, len(labels))
+    if not items:
+        r += 1
+        sheet.write(r, 0, _t("nothing", lang), f["text"])
+    for kind, what, detail in items:
+        r += 1
+        sheet.write(r, 0, what, f[kind] if kind in ("bad", "warn") else f["text"])
+        sheet.merge_range(r, 1, r, last_col, detail, f["wrap"])
+        sheet.set_row(r, 30 if len(detail) > 120 else 15)
+
+    r += 2
+    sheet.write(r, 0, _t("charts", lang), f["section"])
+    sheet.write(r + 1, 0, _t("charts_note", lang), f["unit"])
+    r += 3
+    for i, (key, (col, sname, head, last)) in enumerate(refs.items()):
+        sheet.insert_chart(r + (i // 2) * 17, 0, _bar_chart(book, col, sname, head, last, labels, lang, 520, 320),
+                           {"x_offset": 0 if i % 2 == 0 else 530})
+    r += ((len(refs) + 1) // 2) * 17 + 1
+
+    # stress-displacement curves, all specimens, from the stored curve copies
+    if curves and any(curves):
+        sheet.write(r, 0, _t("curves_title", lang), f["section"])
+        sheet.write(r + 1, 0, _t("curves_note", lang), f["unit"])
+        x_min = min((float(p[0]) for cv in curves if cv for cyc in cv.get("cycles", [])
+                     for p in (cyc.get("points") or [])), default=0.0)
+        ch = book.add_chart({"type": "scatter", "subtype": "straight"})
+        c0, r0 = 60, r + 3
+        sname = _t("summary_sheet", lang)
+        for i, (cv, lab) in enumerate(zip(curves, labels)):
+            if not cv:
+                continue
+            pts = [p for cyc in cv.get("cycles", []) for p in (cyc.get("points") or [])]
+            if not pts:
+                continue
+            cx, cy = c0 + 2 * i, c0 + 2 * i + 1
+            # hidden data starts below the specimen table, so it never shows
+            # up in the header row someone reads the specimens from
+            for j, p in enumerate(pts):
+                sheet.write_number(r0 + j, cx, float(p[0]) * 1000.0)
+                sheet.write_number(r0 + j, cy, float(p[1]))
+            sheet.set_column(cx, cy, None, None, {"hidden": True})
+            colour = SPECIMEN_COLOURS[i % len(SPECIMEN_COLOURS)]
+            ch.add_series({"name": lab, "categories": [sname, r0, cx, r0 + len(pts) - 1, cx],
+                           "values": [sname, r0, cy, r0 + len(pts) - 1, cy], "line": {"color": colour, "width": 1.25}})
+        ch.set_title({"name": _t("curves_title", lang), "name_font": {"size": 11, "bold": True}})
+        ch.set_x_axis({"name": _t("disp_axis", lang), "name_font": {"size": 9, "bold": False},
+                       "num_font": {"size": 8}, "major_gridlines": {"visible": False},
+                       **({"min": 0} if x_min >= 0 else {})})
+        ch.set_y_axis({"name": _t("stress_axis", lang), "name_font": {"size": 9, "bold": False},
+                       "num_font": {"size": 8}, "min": 0, "major_gridlines": {"visible": True, "line": {"color": "#E6E6E6"}}})
+        ch.set_legend({"position": "bottom", "font": {"size": 8}})
+        ch.show_hidden_data()
+        ch.set_size({"width": 1050, "height": 480})
+        sheet.insert_chart(r + 3, 0, ch)
+    sheet.set_landscape(); sheet.set_paper(9); sheet.fit_to_pages(1, 0)
+
+
+class _Stack:
+    """Writes several blocks one below the other on one sheet: every row
+    index is shifted by the rows already used."""
+
+    def __init__(self, sheet):
+        self.sheet, self.offset, self.used = sheet, 0, 0
+
+    def skip(self, n: int) -> None:
+        self.offset = self.used + n
+
+    def _row(self, r: int) -> int:
+        rr = r + self.offset
+        self.used = max(self.used, rr + 1)
+        return rr
+
+    def write(self, r, c, *a):
+        return self.sheet.write(self._row(r), c, *a)
+
+    def write_number(self, r, c, *a):
+        return self.sheet.write_number(self._row(r), c, *a)
+
+    def write_string(self, r, c, *a):
+        return self.sheet.write_string(self._row(r), c, *a)
+
+    def write_blank(self, r, c, *a):
+        return self.sheet.write_blank(self._row(r), c, *a)
+
+    def merge_range(self, r1, c1, r2, c2, *a):
+        return self.sheet.merge_range(self._row(r1), c1, self._row(r2), c2, *a)
+
+    def set_row(self, r, *a, **k):
+        return self.sheet.set_row(self._row(r), *a, **k)
+
+    def set_column(self, *a, **k):
+        # the three blocks want different widths for the same columns; the
+        # caller sets one compromise at the end instead (see write_workbook)
+        return None
+
+    def freeze_panes(self, *a, **k):
+        return None
+
+
+class _OneSheet:
+    """Hands the same stacked sheet to every writer that asks for a new one."""
+
+    def __init__(self, stack: _Stack):
+        self.stack = stack
+
+    def add_worksheet(self, _name=None):
+        return self.stack
 
 
 # ----------------------------------------------------------------------------

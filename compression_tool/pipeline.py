@@ -457,7 +457,9 @@ def ingest(
     # 3. Run-level rollup, only when it says something a single file does not.
     if write_reports and len(result.specimens) > 1:
         combined = run_dir / f"{slugify(material)}_{run_dir.name.split('_')[-1]}.xlsx"
-        result.run_xlsx = excel_export.write_workbook(result.payloads, combined)
+        result.run_xlsx = excel_export.write_workbook(
+            result.payloads, combined,
+            curves=[curve_cache.read_curve_cache(sp.curve_path) for sp in result.specimens])
         excel_export.write_csv(result.payloads, combined.with_suffix(".csv"),
                                with_specimen=True)
         result.run_html = html_report.write_html(

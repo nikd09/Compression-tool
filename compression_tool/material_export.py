@@ -81,10 +81,14 @@ def export_material(ws: Workspace, material: str) -> dict[str, Optional[Path]]:
 
     # No colour-palette limit on a table -- every specimen ever ingested for
     # this material goes in the workbook, no matter how many.
-    xlsx_path = excel_export.write_workbook(payloads, out_dir / f"{stem}.xlsx", lang="en")
-    xlsx_de_path = excel_export.write_workbook(payloads, out_dir / f"{stem}_de.xlsx", lang="de")
+    all_curves = [
+        read_curve_cache(cp) if (cp := curve_cache_path_for(jp)).exists() else None
+        for jp in json_paths
+    ]
+    xlsx_path = excel_export.write_workbook(payloads, out_dir / f"{stem}.xlsx", lang="en", curves=all_curves)
+    xlsx_de_path = excel_export.write_workbook(payloads, out_dir / f"{stem}_de.xlsx", lang="de", curves=all_curves)
 
-    dash_payloads, dash_json_paths = payloads, json_paths
+    dash_payloads = payloads
     truncated = len(payloads) > MAX_SPECIMENS
     if truncated:
         # The dashboard has a hard MAX_SPECIMENS-colour ceiling (see
@@ -92,12 +96,8 @@ def export_material(ws: Workspace, material: str) -> dict[str, Optional[Path]]:
         # once a material outgrows it. Newest specimens win the slots; every
         # specimen stays in the Excel above regardless.
         dash_payloads = payloads[-MAX_SPECIMENS:]
-        dash_json_paths = json_paths[-MAX_SPECIMENS:]
 
-    curves = [
-        read_curve_cache(cp) if (cp := curve_cache_path_for(jp)).exists() else None
-        for jp in dash_json_paths
-    ]
+    curves = all_curves[-len(dash_payloads):]
     data = build_dashboard_data(dash_payloads, curves)
     # build_dashboard_data takes sourceFilename from the FIRST specimen,
     # correct for one ingest run (they share a source file) but misleading
