@@ -1,15 +1,14 @@
 """Excel report for the Compare page.
 
 Sheets, in this order:
-  Summary                 what is compared, the key properties at the highest
-                          stress step every group reached (mean, SD and the
-                          difference to group 1), and one chart per property
-  Check before quoting    automatic notes: high scatter between specimens,
-                          weak stiffness fits, different thicknesses or test
-                          programmes, warnings from the tests
-  one sheet per property  mean, SD and n per group and stress step, with its chart
-  Specimens               every specimen's own value per step
-  Groups                  which specimens are in each group, and where they came from
+  Summary          what is compared, the groups, "Check before quoting" (high
+                   scatter between specimens, weak stiffness fits, different
+                   thicknesses or test programmes, warnings from the tests)
+                   and one chart per property
+  Values per step  per property: mean, SD and n per group and stress step,
+                   with its chart next to the table
+  Specimens        every specimen's own value per step, with its group,
+                   thickness, file and save date
 
 The numbers are the same as on the Compare page. Charts are native Excel
 charts, so they can be copied into PowerPoint and edited there.
@@ -39,6 +38,7 @@ _T = {
     "summary": {"en": "Summary", "de": "Übersicht"},
     "check": {"en": "Check before quoting", "de": "Vor dem Zitieren prüfen"},
     "specimens": {"en": "Specimens", "de": "Proben"},
+    "values": {"en": "Values per step", "de": "Werte je Stufe"},
     "groups_sheet": {"en": "Groups", "de": "Gruppen"},
     "created": {"en": "Created {when}", "de": "Erstellt am {when}"},
     "basis_specimen": {"en": "Values per specimen (mm, MPa/mm)", "de": "Werte je Probe (mm, MPa/mm)"},
@@ -63,9 +63,9 @@ _T = {
                     "de": "Mittelwert je Laststufe, Balken = ±1 SD. Echte Excel-Diagramme: in PowerPoint oder Word kopierbar."},
     "stress_step": {"en": "Stress step (MPa)", "de": "Laststufe (MPa)"},
     "x_axis": {"en": "Peak stress of the step (MPa)", "de": "Spitzenspannung der Stufe (MPa)"},
-    "prop_note": {"en": "Mean, standard deviation (SD) and number of specimens (n) per group and stress step. "
+    "prop_note": {"en": "Each property: mean, standard deviation (SD) and number of specimens (n) per group and stress step, with its chart. "
                         "Yellow: SD ÷ mean above {lim:g} %.",
-                  "de": "Mittelwert, Standardabweichung (SD) und Anzahl Proben (n) je Gruppe und Laststufe. "
+                  "de": "Je Kennwert: Mittelwert, Standardabweichung (SD) und Anzahl Proben (n) je Gruppe und Laststufe, mit Diagramm. "
                         "Gelb: SD ÷ Mittelwert über {lim:g} %."},
     "check_note": {"en": "Points found automatically in the data. Read them before you quote a number from this file.",
                    "de": "Automatisch in den Daten gefundene Punkte. Vor dem Zitieren einer Zahl aus dieser Datei lesen."},
@@ -74,7 +74,7 @@ _T = {
     "nothing": {"en": "Nothing to report: no high scatter, no weak fits, no warnings.",
                 "de": "Nichts zu melden: keine große Streuung, keine schwachen Anpassungen, keine Warnungen."},
     "f_scatter": {"en": "High scatter", "de": "Große Streuung"},
-    "f_scatter_d": {"en": "{prop}: specimens differ by more than {lim:g} % at {steps} MPa (largest {cv:.0f} % at {worst:g} MPa). Look at the single values on the 'Specimens' sheet.",
+    "f_scatter_d": {"en": "{prop}: specimens differ by more than {lim:g} % at {steps} MPa (largest {cv:.0f} % at {worst:g} MPa). The single values are on the 'Specimens' sheet.",
                     "de": "{prop}: Proben weichen um mehr als {lim:g} % ab bei {steps} MPa (am meisten {cv:.0f} % bei {worst:g} MPa). Einzelwerte im Blatt „Proben“ ansehen."},
     "f_fit": {"en": "Weak stiffness fit", "de": "Schwache Steifigkeitsanpassung"},
     "f_fit_d": {"en": "{spec}, {band}: the straight-line fit was poor at {steps} MPa (fewer than {n} points or R² below {r2}). Don't quote these values.",
@@ -87,8 +87,8 @@ _T = {
     "f_thick_dn": {"en": "The groups have thicknesses from {lo} to {hi} mm; the values are normalised to it. For thin layers some thickness effect remains.",
                    "de": "Die Gruppen haben Dicken von {lo} bis {hi} mm; die Werte sind darauf bezogen. Bei dünnen Schichten bleibt ein Rest des Dickeneinflusses."},
     "f_prog": {"en": "Different test programmes", "de": "Unterschiedliche Prüfprogramme"},
-    "f_prog_d": {"en": "The groups end at different stress steps ({steps} MPa). The 'Summary' table uses the highest step all groups reached.",
-                 "de": "Die Gruppen enden bei unterschiedlichen Laststufen ({steps} MPa). Die Tabelle in „Übersicht“ nutzt die höchste Stufe, die alle Gruppen erreicht haben."},
+    "f_prog_d": {"en": "The groups end at different stress steps ({steps} MPa). Compare values only at steps both have.",
+                 "de": "Die Gruppen enden bei unterschiedlichen Laststufen ({steps} MPa). Werte nur bei Stufen vergleichen, die beide haben."},
     "f_warn": {"en": "Warning from the test", "de": "Warnung aus der Prüfung"},
     "spec_note": {"en": "Every specimen's own value per stress step. Use the filter arrows to find the specimen behind a high scatter.",
                   "de": "Der eigene Wert jeder Probe je Laststufe. Mit den Filterpfeilen die Probe hinter einer großen Streuung finden."},
@@ -113,25 +113,6 @@ _SHEET = {
     "Creep_during_hold_mm": ("Creep", "Kriechweg"),
     "Energy_dissipated_MPa_mm": ("Energy dissipated", "Dissipierte Energie"),
 }
-
-
-def _sheet_name(col, label_of, lang: str, used: set) -> str:
-    """Short, unique sheet name (31 characters, no / \\ ? * [ ] :)."""
-    if col.key in _SHEET:
-        name = _SHEET[col.key][1 if lang == "de" else 0]
-    else:
-        name = label_of(col)
-        if col.unit and col.unit not in name and len(name) + len(col.unit) < 31:
-            name = f"{name} {col.unit}"
-    for ch in "/\\?*[]:":
-        name = name.replace(ch, " ")
-    name = name[:31].strip()
-    base, i = name, 2
-    while name.lower() in {u.lower() for u in used}:
-        name = f"{base[:28]} {i}"
-        i += 1
-    used.add(name)
-    return name
 
 
 def _stats(df: pd.DataFrame, ids: Sequence[str], key: str) -> pd.DataFrame:
@@ -228,6 +209,7 @@ def compare_workbook(
         "pct": book.add_format({"num_format": "+0%;-0%;0%", "valign": "top"}),
         "flag": book.add_format({"bold": True, "font_color": "#7F6000", "bg_color": "#FFF2CC", "valign": "top"}),
         "bad": book.add_format({"bold": True, "font_color": "#9C0006", "bg_color": "#FCE4E4", "valign": "top"}),
+        "ok": book.add_format({"font_color": "#1E6B3A", "bg_color": "#E3F4E8", "valign": "top"}),
     }
     num_cache: dict = {}
 
@@ -241,27 +223,31 @@ def compare_workbook(
         return num_cache[k]
 
     summary = book.add_worksheet(t("summary"))
-    check = book.add_worksheet(t("check"))
+    values = book.add_worksheet(t("values"))
 
-    # ---------------------------------------------------------- property sheets
-    used: set = {t("summary").lower(), t("check").lower(), t("specimens").lower(), t("groups_sheet").lower()}
+    # ---------------------------------------------------------- values per step
+    # Six tables one below the other, each with its chart next to it.
+    values.write(0, 0, t("values"), F["title"])
+    values.write(1, 0, t("prop_note", lim=SCATTER_LIMIT_PCT), F["sub"])
+    ncols = 1 + 3 * len(names)
     refs: dict = {}
+    r = 3
     for col in cols:
-        name = _sheet_name(col, label_of, lang, used)
-        sh = book.add_worksheet(name)
-        sh.write(0, 0, head_of(col), F["title"])
-        sh.write(1, 0, t("prop_note", lim=SCATTER_LIMIT_PCT), F["sub"])
         levels = sorted({s for st in stats[col.key].values() for s in st["stress"]})
-        r0 = 3
-        sh.write(r0, 0, t("stress_step"), F["head"])
+        top = r
+        values.write(r, 0, head_of(col), F["h2"])
+        r += 1
+        hdr_row = r
+        values.write(r, 0, t("stress_step"), F["head"])
         c = 1
         for g in names:
             for hdr in (f"{g} {t('mean')}", f"{g} SD", f"{g} n"):
-                sh.write(r0, c, hdr, F["head"])
+                values.write(r, c, hdr, F["head"])
                 c += 1
-        for j, level in enumerate(levels):
-            r = r0 + 1 + j
-            sh.write_number(r, 0, level, F["int"])
+        values.set_row(r, 32)
+        for level in levels:
+            r += 1
+            values.write_number(r, 0, level, F["int"])
             c = 1
             for g in names:
                 st = stats[col.key][g]
@@ -269,18 +255,18 @@ def compare_workbook(
                 if not hit.empty:
                     h = hit.iloc[0]
                     yellow = h["n"] > 1 and h["cv"] > SCATTER_LIMIT_PCT
-                    sh.write_number(r, c, h["mean"], num(col.fmt, yellow))
-                    sh.write_number(r, c + 1, h["sd"], num(col.fmt))
-                    sh.write_number(r, c + 2, h["n"], F["int"])
+                    values.write_number(r, c, h["mean"], num(col.fmt, yellow))
+                    values.write_number(r, c + 1, h["sd"], num(col.fmt))
+                    values.write_number(r, c + 2, h["n"], F["int"])
                 c += 3
-        last = r0 + len(levels)
-        refs[col.key] = [(g, name, r0 + 1, last, 0, 1 + 3 * i, 2 + 3 * i) for i, g in enumerate(names)]
-        sh.set_row(r0, 32)
-        sh.set_column(0, 0, 14)
-        sh.set_column(1, 3 * len(names), 12)
-        sh.freeze_panes(r0 + 1, 1)
+        refs[col.key] = [(g, t("values"), hdr_row + 1, hdr_row + len(levels), 0, 1 + 3 * i, 2 + 3 * i)
+                         for i, g in enumerate(names)] if levels else []
         if levels:
-            sh.insert_chart(r0, 3 * len(names) + 2, _chart(book, col, refs[col.key], head_of, t, 620, 360))
+            values.insert_chart(top, ncols + 1, _chart(book, col, refs[col.key], head_of, t, 520, 300))
+        # leave room for the chart (about 15 rows) before the next table
+        r = max(r, top + 15) + 2
+    values.set_column(0, 0, 14)
+    values.set_column(1, ncols - 1, 12)
 
     # ---------------------------------------------------------- summary
     when = local_time(datetime.now().astimezone().isoformat())
@@ -305,63 +291,7 @@ def compare_workbook(
         if top is not None:
             summary.write_number(r, 3, top, F["int"])
 
-    r += 2
-    summary.write(r, 0, t("key_head"), F["h2"])
-    r += 1
-    summary.write(r, 0, t("key_note", lim=SCATTER_LIMIT_PCT), F["sub"])
-    r += 1
-    hdrs = [t("property"), t("at_step")]
-    for i, g in enumerate(names):
-        hdrs += [f"{g} {t('mean')}", f"{g} SD"]
-        if i > 0:
-            hdrs.append(t("diff", g1=names[0]))
-    for i, hdr in enumerate(hdrs):
-        summary.write(r, i, hdr, F["head"])
-    summary.set_row(r, 44)
-    for col in cols:
-        r += 1
-        per = stats[col.key]
-        common = None
-        for g in names:
-            have = set(per[g]["stress"])
-            common = have if common is None else common & have
-        level = max(common) if common else None
-        summary.write(r, 0, head_of(col), F["text"])
-        if level is None:
-            continue
-        summary.write_number(r, 1, level, F["int"])
-        c, base = 2, None
-        for i, g in enumerate(names):
-            h = per[g][per[g]["stress"] == level].iloc[0]
-            yellow = h["n"] > 1 and h["cv"] > SCATTER_LIMIT_PCT
-            summary.write_number(r, c, h["mean"], num(col.fmt, yellow))
-            summary.write_number(r, c + 1, h["sd"], num(col.fmt))
-            c += 2
-            if i == 0:
-                base = h["mean"]
-            else:
-                if base:
-                    summary.write_number(r, c, (h["mean"] - base) / abs(base), F["pct"])
-                c += 1
-    summary.set_column(0, 0, 40)
-    summary.set_column(1, 1, 10)
-    summary.set_column(2, len(hdrs), 13)
-
-    r += 2
-    summary.write(r, 0, t("charts_head"), F["h2"])
-    summary.write(r + 1, 0, t("charts_note"), F["sub"])
-    r += 3
-    for i, col in enumerate(cols):
-        if not refs.get(col.key) or not any(not s.empty for s in stats[col.key].values()):
-            continue
-        summary.insert_chart(r + (i // 2) * 16, 0, _chart(book, col, refs[col.key], head_of, t, 470, 300),
-                             {"x_offset": 0 if i % 2 == 0 else 480})
-
-    # ---------------------------------------------------------- check before quoting
-    check.write(0, 0, t("check"), F["title"])
-    check.write(1, 0, t("check_note"), F["sub"])
-    for i, hdr in enumerate((t("what"), t("group"), t("detail"))):
-        check.write(3, i, hdr, F["head"])
+    # Check before quoting: what the tool noticed, above the charts.
     flags: list[tuple] = []
     for sid, items in sorted((warnings_by_id or {}).items()):
         grp = next((g["name"] for g in groups if sid in g["ids"]), "")
@@ -400,29 +330,55 @@ def compare_workbook(
     top_vals = {v for v in tops.values() if v is not None}
     if len(top_vals) > 1:
         flags.append((F["flag"], t("f_prog"), "", t("f_prog_d", steps=" / ".join(f"{v:g}" for v in sorted(top_vals)))))
-    r = 4
-    if not flags:
-        check.write(r, 0, t("nothing"), F["text"])
-    for fmt, what, grp, detail in flags:
-        check.write(r, 0, what, fmt)
-        check.write(r, 1, grp, F["text"])
-        check.write(r, 2, detail, F["wrap"])
-        r += 1
-    check.set_column(0, 0, 26)
-    check.set_column(1, 1, 24)
-    check.set_column(2, 2, 110)
-    check.freeze_panes(4, 0)
 
-    # ---------------------------------------------------------- specimens
+    r += 2
+    summary.write(r, 0, t("check"), F["h2"])
+    r += 1
+    summary.write(r, 0, t("check_note"), F["sub"])
+    r += 1
+    if not flags:
+        summary.write(r, 0, t("nothing"), F["ok"])
+        r += 1
+    else:
+        for i, hdr in enumerate((t("what"), t("group"), t("detail"))):
+            summary.write(r, i, hdr, F["head"])
+        for fmt, what, grp, detail in flags:
+            r += 1
+            summary.write(r, 0, what, fmt)
+            summary.write(r, 1, grp, F["text"])
+            summary.merge_range(r, 2, r, 9, detail, F["wrap"])
+            summary.set_row(r, 30 if len(detail) > 110 else 15)
+
+    r += 2
+    summary.write(r, 0, t("charts_head"), F["h2"])
+    summary.write(r + 1, 0, t("charts_note"), F["sub"])
+    r += 3
+    shown = [c for c in cols if refs.get(c.key)]
+    for i, col in enumerate(shown):
+        summary.insert_chart(r + (i // 2) * 17, 0, _chart(book, col, refs[col.key], head_of, t, 520, 320),
+                             {"x_offset": 0 if i % 2 == 0 else 530})
+    summary.set_column(0, 0, 26)
+    summary.set_column(1, 1, 20)
+    summary.set_column(2, 3, 16)
+    summary.set_column(4, 9, 11)
+    # Print or save as PDF: landscape, one page wide.
+    for sh in (summary, values):
+        sh.set_landscape()
+        sh.set_paper(9)
+        sh.fit_to_pages(1, 0)
+        sh.set_margins(0.4, 0.4, 0.5, 0.5)
+
+    # ---------------------------------------------------------- specimens (with the group details)
     sp = book.add_worksheet(t("specimens"))
     sp.write(0, 0, t("specimens"), F["title"])
     sp.write(1, 0, t("spec_note"), F["sub"])
     hdrs = ([t("group"), t("material"), t("specimen"), t("stress_step"), t("cycle")]
-            + [head_of(c) for c in cols] + [t("fit")])
+            + [head_of(c) for c in cols] + [t("fit"), t("h0"), t("file"), t("full_name"), t("saved")])
     r0 = 3
     for i, hdr in enumerate(hdrs):
         sp.write(r0, i, hdr, F["head"])
     r = r0
+    k = 5 + len(cols)
     for g in groups:
         for sid in g["ids"]:
             spec = spec_by_id.get(sid, {})
@@ -440,39 +396,23 @@ def compare_workbook(
                         sp.write_number(r, 5 + j, v, num(c.fmt))
                 n, r2 = _num(row.get("Stiffness_common_n")), _num(row.get("Stiffness_common_r2"))
                 ok = n is not None and r2 is not None and n >= QUALITY_MIN_POINTS and r2 >= QUALITY_MIN_R2
-                sp.write(r, 5 + len(cols), t("ok") if ok else t("weak"), F["text"] if ok else F["flag"])
+                sp.write(r, k, t("ok") if ok else t("weak"), F["text"] if ok else F["flag"])
+                h0 = _num(spec.get("h0_mm"))
+                if h0 is not None:
+                    sp.write_number(r, k + 1, h0, num("0.000"))
+                sp.write(r, k + 2, str(spec.get("source_filename") or ""), F["text"])
+                sp.write(r, k + 3, str(spec.get("label") or sid), F["text"])
+                sp.write(r, k + 4, local_time(spec.get("created_utc")) if spec.get("created_utc") else "", F["text"])
     sp.set_row(r0, 44)
     sp.set_column(0, 1, 20)
     sp.set_column(2, 4, 10)
-    sp.set_column(5, 5 + len(cols), 14)
+    sp.set_column(5, k, 14)
+    sp.set_column(k + 1, k + 1, 12)
+    sp.set_column(k + 2, k + 3, 44)
+    sp.set_column(k + 4, k + 4, 18)
     sp.freeze_panes(r0 + 1, 3)
     if r > r0:
         sp.autofilter(r0, 0, r, len(hdrs) - 1)
-
-    # ---------------------------------------------------------- groups
-    gs = book.add_worksheet(t("groups_sheet"))
-    gs.write(0, 0, t("groups_sheet"), F["title"])
-    hdrs = [t("group"), t("material"), t("specimen"), t("h0"), t("file"), t("full_name"), t("saved")]
-    for i, hdr in enumerate(hdrs):
-        gs.write(2, i, hdr, F["head"])
-    r = 2
-    for g in groups:
-        for sid in g["ids"]:
-            spec = spec_by_id.get(sid, {})
-            r += 1
-            gs.write(r, 0, g["name"], F["text"])
-            gs.write(r, 1, str(spec.get("material") or ""), F["text"])
-            gs.write(r, 2, specimen_name(spec), F["text"])
-            h0 = _num(spec.get("h0_mm"))
-            if h0 is not None:
-                gs.write_number(r, 3, h0, num("0.000"))
-            gs.write(r, 4, str(spec.get("source_filename") or ""), F["text"])
-            gs.write(r, 5, str(spec.get("label") or sid), F["text"])
-            gs.write(r, 6, local_time(spec.get("created_utc")) if spec.get("created_utc") else "", F["text"])
-    gs.set_column(0, 1, 22)
-    gs.set_column(2, 3, 12)
-    gs.set_column(4, 5, 48)
-    gs.set_column(6, 6, 18)
 
     summary.activate()
     book.close()
