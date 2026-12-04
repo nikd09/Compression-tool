@@ -104,3 +104,20 @@ def test_short_name_leaves_out_the_material_and_mehrstufen():
     assert short_name("Mat-10 compression test_S2", "Mat-1") == "Mat-10 · S2"
     # A second file of the same material keeps what tells it apart.
     assert short_name("Druckversuch Mehrstufen_TALC050AN1_2_S1", "TALC050AN1") == "2 · S1"
+
+
+def test_mean_curve_is_the_average_of_the_branches_at_equal_stress():
+    from compression_tool.compare_export import mean_curves
+    # one triangular loop: load 0->100 MPa, hold (creep 0.01 mm), unload
+    def loop(shift):
+        up = [[shift + 0.001 * s, s] for s in range(0, 101, 5)]
+        hold = [[shift + 0.1 + 0.01, 100.0]]
+        down = [[shift + 0.11 - 0.0005 * (100 - s), s] for s in range(100, -1, -5)]
+        return {"cycles": [{"cycle": 1, "points": up + hold + down}]}
+    curves = {"a": loop(0.0), "b": loop(0.02)}
+    groups = [{"name": "G", "ids": ["a", "b"]}]
+    xs, ys = mean_curves(curves, groups, {("a", 1): 100.0, ("b", 1): 100.0}, {"a": 1000.0, "b": 1000.0})["G"]
+    # on the loading branch at 50 MPa: (50 + 70) / 2 = 60 µm
+    i = min(range(len(ys) // 2), key=lambda k: abs(ys[k] - 50))
+    assert abs(xs[i] - (1000 * 0.001 * ys[i] + 10)) < 1e-6
+    assert max(ys) == 100.0

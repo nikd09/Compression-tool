@@ -38,6 +38,26 @@ _T = {
     "summary": {"en": "Summary", "de": "Übersicht"},
     "check": {"en": "Check before quoting", "de": "Vor dem Zitieren prüfen"},
     "specimens": {"en": "Specimens", "de": "Proben"},
+    "curves": {"en": "Mean curves", "de": "Mittlere Kurven"},
+    "curves_title": {"en": "Stress-displacement, mean per group", "de": "Spannung-Weg, Mittel je Gruppe"},
+    "curves_short": {"en": "All steps, one line per group. How it is made: see the 'Mean curves' sheet.",
+                     "de": "Alle Stufen, eine Linie je Gruppe. Wie sie entsteht: siehe Blatt „Mittlere Kurven“."},
+    "curves_note": {
+        "en": "One line per group through every step. For each step, the loading curve and the unloading curve "
+              "are averaged separately: at the same stress, the displacements of the group's specimens are "
+              "averaged. The hold at the top is the straight line between the mean end of loading and the "
+              "mean start of unloading. It is an average for a quick look: one specimen that differs a lot "
+              "pulls the line (see 'Check before quoting' on the Summary). The single curves are on the "
+              "Compare page.",
+        "de": "Eine Linie je Gruppe durch alle Stufen. Für jede Stufe werden Belastungs- und Entlastungskurve "
+              "getrennt gemittelt: bei gleicher Spannung wird der Weg der Proben der Gruppe gemittelt. Das "
+              "Halten oben ist die gerade Linie zwischen dem mittleren Ende der Belastung und dem mittleren "
+              "Beginn der Entlastung. Ein Mittelwert für den schnellen Überblick: eine stark abweichende Probe "
+              "zieht die Linie mit (siehe „Vor dem Zitieren prüfen“ in der Übersicht). Die Einzelkurven zeigt "
+              "die Seite Vergleich."},
+    "disp_axis": {"en": "Displacement (µm)", "de": "Weg (µm)"},
+    "strain_axis": {"en": "Strain (% of h₀)", "de": "Dehnung (% von h₀)"},
+    "stress_axis": {"en": "Stress (MPa)", "de": "Spannung (MPa)"},
     "values": {"en": "Values per step", "de": "Werte je Stufe"},
     "groups_sheet": {"en": "Groups", "de": "Gruppen"},
     "created": {"en": "Created {when}", "de": "Erstellt am {when}"},
@@ -146,6 +166,72 @@ def _num(v) -> Optional[float]:
     return f if f == f else None
 
 
+HOLD_BAND = 0.01   # stress within 1 % of a step's peak counts as the hold
+GRID_POINTS = 40   # stress levels per branch for the mean curve
+
+
+def _branches(points):
+    """Split one cycle's (displacement, stress) points into the loading branch
+    (up to the start of the hold) and the unloading branch (from the end of
+    the hold), each as stress-ascending arrays for interpolation."""
+    import numpy as np
+    pts = np.asarray([p[:2] for p in points], dtype=float)
+    if len(pts) < 4:
+        return None
+    x, s = pts[:, 0], pts[:, 1]
+    peak = float(np.nanmax(s))
+    top = np.flatnonzero(s >= peak * (1 - HOLD_BAND))
+    a, b = int(top[0]), int(top[-1])
+    up_x, up_s = x[: a + 1], np.maximum.accumulate(s[: a + 1])
+    dn_x, dn_s = x[b:][::-1], np.maximum.accumulate(s[b:][::-1])
+    if len(up_x) < 2 or len(dn_x) < 2:
+        return None
+    return peak, (up_s, up_x), (dn_s, dn_x), float(x[a]), float(x[b])
+
+
+def mean_curves(curves_by_id: dict, groups: Sequence[dict], level_by_cycle: dict,
+                scale_by_id: dict) -> dict:
+    """One mean stress-displacement path per group, through every step.
+
+    Per step, the loading branch and the unloading branch are averaged
+    separately at the same stress levels (each specimen's displacement at
+    that stress); the hold at the top is the straight line between the mean
+    end of loading and the mean start of unloading. `scale_by_id` turns mm
+    into the shown unit (1000 for µm, 100/h0 for % of h0). Returns
+    {group: (displacements, stresses)}."""
+    import numpy as np
+    out: dict = {}
+    for g in groups:
+        by_level: dict = {}
+        for sid in g["ids"]:
+            k = scale_by_id.get(sid)
+            if not k:
+                continue
+            for cyc in (curves_by_id.get(sid) or {}).get("cycles", []):
+                level = level_by_cycle.get((sid, int(cyc.get("cycle", 0))))
+                br = _branches(cyc.get("points") or [])
+                if level is None or br is None:
+                    continue
+                by_level.setdefault(level, []).append((k, br))
+        xs: list = []
+        ys: list = []
+        for level in sorted(by_level):
+            items = by_level[level]
+            peak = min(br[0] for _k, br in items)
+            lo = max(max(float(br[1][0][0]), float(br[2][0][0])) for _k, br in items)
+            grid = np.linspace(max(lo, 0.02 * peak), 0.98 * peak, GRID_POINTS)
+            up = np.mean([k * np.interp(grid, br[1][0], br[1][1]) for k, br in items], axis=0)
+            dn = np.mean([k * np.interp(grid, br[2][0], br[2][1]) for k, br in items], axis=0)
+            mean_peak = float(np.mean([br[0] for _k, br in items]))
+            hold_a = float(np.mean([k * br[3] for k, br in items]))
+            hold_b = float(np.mean([k * br[4] for k, br in items]))
+            xs += list(up) + [hold_a, hold_b] + list(dn[::-1])
+            ys += list(grid) + [mean_peak, mean_peak] + list(grid[::-1])
+        if xs:
+            out[g["name"]] = (xs, ys)
+    return out
+
+
 def comparison_file_name(group_names: Sequence[str], lang: str = "en", normalised: bool = False,
                          today: Optional[datetime] = None) -> str:
     """A file name that says what was compared, e.g.
@@ -177,6 +263,7 @@ def compare_workbook(
     df: pd.DataFrame, groups: Sequence[dict], spec_by_id: dict, lang: str = "en",
     columns: Sequence | None = None, label_fn: Optional[Callable] = None,
     normalised: bool = False, warnings_by_id: Optional[dict] = None,
+    curves_by_id: Optional[dict] = None,
 ) -> bytes:
     """`df`: cycle rows of every specimen in the groups, with StressLevel_MPa.
     `groups`: [{"name": ..., "ids": [...]}, ...]. `spec_by_id`: specimen id ->
@@ -357,6 +444,64 @@ def compare_workbook(
     for i, col in enumerate(shown):
         summary.insert_chart(r + (i // 2) * 17, 0, _chart(book, col, refs[col.key], head_of, t, 520, 320),
                              {"x_offset": 0 if i % 2 == 0 else 530})
+    # Mean stress-displacement curve per group, all steps.
+    loops = {}
+    if curves_by_id:
+        level_by_cycle = {(sid, int(cy)): lv for sid, cy, lv in
+                          df[["specimen_id", "Cycle", "StressLevel_MPa"]].itertuples(index=False)}
+        scale = {}
+        for g in groups:
+            for sid in g["ids"]:
+                h0 = _num(spec_by_id.get(sid, {}).get("h0_mm"))
+                scale[sid] = (100.0 / h0 if h0 else None) if normalised else 1000.0
+        loops = mean_curves(curves_by_id, groups, level_by_cycle, scale)
+    curve_chart = curve_chart2 = None
+    if loops:
+        cv = book.add_worksheet(t("curves"))
+        cv.write(0, 0, t("curves_title"), F["title"])
+        cv.merge_range(1, 0, 3, 14, t("curves_note"), F["wrap"])
+        x_name = t("strain_axis") if normalised else t("disp_axis")
+        # the points behind the chart, in hidden columns
+        c0 = 30
+        series = []
+        for i, (g, (xs, ys)) in enumerate(loops.items()):
+            cx, cy = c0 + 2 * i, c0 + 2 * i + 1
+            cv.write(0, cx, g)
+            for j, (xv, yv) in enumerate(zip(xs, ys)):
+                cv.write_number(1 + j, cx, float(xv))
+                cv.write_number(1 + j, cy, float(yv))
+            series.append((g, cx, cy, len(xs)))
+            cv.set_column(cx, cy, None, None, {"hidden": True})
+
+        def make(width, height):
+            ch = book.add_chart({"type": "scatter", "subtype": "straight"})
+            for i, (g, cx, cy, n) in enumerate(series):
+                colour = PALETTE[i % len(PALETTE)]
+                ch.add_series({"name": g, "categories": [t("curves"), 1, cx, n, cx],
+                               "values": [t("curves"), 1, cy, n, cy],
+                               "line": {"color": colour, "width": 1.75}})
+            ch.set_title({"name": t("curves_title"), "name_font": {"size": 11, "bold": True}})
+            ch.set_x_axis({"name": x_name, "name_font": {"size": 9, "bold": False}, "num_font": {"size": 8},
+                           "min": 0, "major_gridlines": {"visible": False}})
+            ch.set_y_axis({"name": t("stress_axis"), "name_font": {"size": 9, "bold": False},
+                           "num_font": {"size": 8}, "min": 0,
+                           "major_gridlines": {"visible": True, "line": {"color": "#E6E6E6"}}})
+            ch.set_legend({"position": "bottom", "font": {"size": 8}})
+            ch.show_hidden_data()
+            ch.set_size({"width": width, "height": height})
+            return ch
+
+        curve_chart = make(1050, 560)
+        cv.insert_chart(5, 0, curve_chart)
+        cv.set_landscape()
+        cv.set_paper(9)
+        cv.fit_to_pages(1, 1)
+        curve_chart2 = make(1050, 480)
+        row = r + ((len(shown) + 1) // 2) * 17
+        summary.write(row, 0, t("curves_title"), F["h2"])
+        summary.write(row + 1, 0, t("curves_short"), F["sub"])
+        summary.insert_chart(row + 2, 0, curve_chart2)
+
     summary.set_column(0, 0, 26)
     summary.set_column(1, 1, 20)
     summary.set_column(2, 3, 16)

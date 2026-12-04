@@ -205,6 +205,21 @@ def _metric_label(col, lang: str) -> str:
     return col.label
 
 
+def _curves_for(ws: Workspace, spec_by_id: dict, ids: list) -> dict:
+    """Each specimen's stored stress-displacement curve (the thinned copy
+    written when it was saved)."""
+    out: dict = {}
+    for sid in dict.fromkeys(ids):
+        path = spec_by_id.get(sid, {}).get("json_path")
+        if not path:
+            continue
+        try:
+            out[sid] = read_curve_cache(curve_cache_path_for(ws.root / path))
+        except (OSError, ValueError):
+            continue
+    return out
+
+
 def _warnings_for(ws: Workspace, spec_by_id: dict, ids: list, lang: str) -> dict:
     """Each specimen's warnings from its saved record, in the page language."""
     out: dict = {}
@@ -725,6 +740,7 @@ def render(ws: Workspace) -> None:
             df, groups, spec_by_id, lang, columns=options,
             label_fn=lambda c: _metric_label(c, lang), normalised=normalised,
             warnings_by_id=_warnings_for(ws, spec_by_id, [s for g in groups for s in g["ids"]], lang),
+            curves_by_id=_curves_for(ws, spec_by_id, [s for g in groups for s in g["ids"]]),
         )
 
     st.download_button(
