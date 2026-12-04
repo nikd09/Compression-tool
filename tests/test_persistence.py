@@ -727,3 +727,38 @@ def test_runs_saved_with_an_older_method_are_reported(workspace, single_file):
     del data["method_version"]
     manifest.write_text(json.dumps(data), encoding="utf-8")
     assert persistence.outdated_runs(ws) == [result.run_dir.name]
+
+
+def test_a_report_open_in_excel_does_not_undo_a_save(workspace, series_file, monkeypatch):
+    """Windows refuses to replace a file that is open in Excel. The results
+    must still be saved, and the locked report reported as a note."""
+    import compression_tool.persistence as pers
+    from compression_tool import pipeline
+
+    def locked(tmp, target, attempts=8, wait_s=0.4):
+        if str(target).endswith(".xlsx") and "reports" in str(target):
+            raise pers.FileLocked(target)
+        os.replace(tmp, target)
+
+    for mod in ("compression_tool.excel_export",):
+        monkeypatch.setattr(f"{mod}.replace_file", locked)
+    ws = Workspace.at(workspace).ensure()
+    result = pipeline.ingest([series_file], ws, material="M")
+    assert result.specimens and result.indexed == len(result.specimens)
+    assert result.export_problem and "open in another program" in result.export_problem
+
+
+def test_replace_file_retries_then_gives_up_cleanly(tmp_path, monkeypatch):
+    import compression_tool.persistence as pers
+    tmp = tmp_path / "a.partial"; tmp.write_text("x")
+    target = tmp_path / "a.xlsx"
+    calls = []
+
+    def refuse(a, b):
+        calls.append(1)
+        raise PermissionError("locked")
+
+    monkeypatch.setattr(pers.os, "replace", refuse)
+    with pytest.raises(pers.FileLocked):
+        pers.replace_file(tmp, target, attempts=3, wait_s=0)
+    assert len(calls) == 3 and not tmp.exists()

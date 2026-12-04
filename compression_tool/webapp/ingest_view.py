@@ -122,6 +122,7 @@ _T = {
         "en": "'{typed}' matched to the existing material '{actual}' instead of creating a near-duplicate.",
         "de": "„{typed}“ wurde dem bestehenden Material „{actual}“ zugeordnet, "
               "statt ein Fast-Duplikat anzulegen."},
+    "reports_locked": {"en": "Saved, but the Excel or dashboard of '{material}' could not be updated: {why}. Close that file, then go to Config → Exports and click Rebuild now.", "de": 'Gespeichert, aber Excel oder Dashboard von „{material}“ konnten nicht aktualisiert werden: {why}. Diese Datei schließen, dann unter Konfiguration → Exporte auf „Jetzt neu erstellen“ klicken.'},
     "ingested_success": {"en": "Saved {n} specimen(s) of '{material}' in {run_dir}", "de": '{n} Probe(n) von „{material}“ in {run_dir} gespeichert'},
 }
 
@@ -584,6 +585,8 @@ def render(ws: Workspace) -> None:
                 # only the skip reasons below, no "ingested 0" success line.
                 if result.specimens:
                     st.success(L("ingested_success", n=len(result.specimens), material=result.material, run_dir=result.run_dir))
+                    if result.export_problem:
+                        st.warning(L("reports_locked", material=result.material, why=result.export_problem))
                     st.code(result.summary())
                 for name, why in result.skipped:
                     st.warning(L("skipped", name=name, why=why))

@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import html
 import json
-import os
 from pathlib import Path
 from typing import Optional
 
@@ -25,6 +24,7 @@ from . import excel_export, knowledge_base
 from .curve_cache import curve_cache_path_for, read_curve_cache
 from .dashboard_data import MAX_SPECIMENS, build_dashboard_data
 from .persistence import Workspace, read_json, slugify
+from .persistence import replace_file
 
 _TEMPLATE_PATH = (
     Path(__file__).parent / "webapp" / "templates" / "results_dashboard.html"
@@ -121,6 +121,5 @@ def export_material(ws: Workspace, material: str) -> dict[str, Optional[Path]]:
     html_path = out_dir / f"{stem}.html"
     tmp = html_path.with_suffix(html_path.suffix + ".partial")
     tmp.write_text(page, encoding="utf-8")
-    os.replace(tmp, html_path)
-
+    replace_file(tmp, html_path)
     return {"xlsx": xlsx_path, "xlsx_de": xlsx_de_path, "html": html_path}

@@ -32,6 +32,7 @@ import pandas as pd
 
 from .core import TestData
 from .persistence import jsonable
+from .persistence import replace_file
 
 CACHE_VERSION = 1
 DEFAULT_EPS = 1e-4
@@ -130,7 +131,7 @@ def write_curve_cache(cache: dict, path: Path) -> Path:
     tmp = path.with_suffix(path.suffix + ".partial")
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(cache, fh, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_file(tmp, path)
     return path
 
 

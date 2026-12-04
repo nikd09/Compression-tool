@@ -443,8 +443,36 @@ def write_json(payload: dict, path: Path) -> Path:
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(payload, fh, indent=2, ensure_ascii=False)
         fh.write("\n")
-    os.replace(tmp, path)
+    replace_file(tmp, path)
     return path
+
+
+class FileLocked(PermissionError):
+    """A file could not be replaced because another program holds it open
+    (typically Excel, or OneDrive while it syncs)."""
+
+    def __init__(self, path: Path):
+        super().__init__(f"{Path(path).name} is open in another program (for example Excel) "
+                         f"and could not be updated")
+        self.path = Path(path)
+
+
+def replace_file(tmp: Path, target: Path, attempts: int = 8, wait_s: float = 0.4) -> None:
+    """os.replace with a few short retries: OneDrive or a virus scanner often
+    holds a file for a moment. If it stays locked (open in Excel), the
+    half-written temporary file is removed and FileLocked is raised."""
+    for i in range(attempts):
+        try:
+            os.replace(tmp, target)
+            return
+        except PermissionError:
+            if i == attempts - 1:
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
+                raise FileLocked(target)
+            time.sleep(wait_s)
 
 
 def read_json(path: str | os.PathLike) -> dict:

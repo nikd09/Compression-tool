@@ -68,6 +68,9 @@ class IngestResult:
     audit_path: Optional[Path] = None
     indexed: int = 0
     skipped: list[tuple[str, str]] = field(default_factory=list)
+    # Set when the results were saved but the material's Excel/dashboard in
+    # "reports" could not be refreshed (the file was open in Excel).
+    export_problem: Optional[str] = None
 
     @property
     def payloads(self) -> list[dict]:
@@ -505,15 +508,18 @@ def ingest(
         # in-memory payloads above, since it must include every specimen
         # ever ingested for this material, not just this run's -- the whole
         # point of a rollup that outlives any one ingest session.
-        exported = export_material(ws, material)
-        result.material_xlsx = exported["xlsx"]
-        result.material_html = exported["html"]
-
-        # 7. Refresh the all-materials overview too -- this run may have
-        # changed this material's numbers, or (rarer) be the first time it
-        # has any specimens at all, either of which the overview page
-        # needs to reflect.
-        result.overview_html = build_overview(ws)
+        # A report file open in Excel must not undo a save that already
+        # happened: the records and the index above are complete, so a
+        # locked report only becomes a note.
+        try:
+            exported = export_material(ws, material)
+            result.material_xlsx = exported["xlsx"]
+            result.material_html = exported["html"]
+            # 7. Refresh the all-materials overview too.
+            result.overview_html = build_overview(ws)
+        except PermissionError as exc:
+            result.export_problem = str(exc)
+            _log.warning("ingest: %s saved, but reports not refreshed: %s", material, exc)
 
     _log.info(
         "ingest: %s -> %d specimen(s) indexed, %d skipped, run_dir=%s",

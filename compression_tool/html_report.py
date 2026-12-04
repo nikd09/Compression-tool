@@ -11,7 +11,6 @@ later. Plots are deliberately absent; charting arrives with the dashboard.
 from __future__ import annotations
 
 import html
-import os
 from pathlib import Path
 from typing import Any, Optional, Sequence
 
@@ -21,6 +20,7 @@ from . import diagnostics
 from .excel_export import cross_specimen_stats, row_values, summary_pairs, traceability_pairs
 from .schema import STIFFNESS_QUALITY, user_facing_cycle_columns
 from .timefmt import local_time
+from .persistence import replace_file
 
 _CSS = """
 :root{--bg:#ffffff;--fg:#1a1d21;--muted:#5b6673;--line:#e3e7ec;--head:#1f3864;
@@ -227,5 +227,5 @@ def write_html(payloads: Sequence[dict], path: str | Path,
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".partial")
     tmp.write_text(render(payloads, title=title), encoding="utf-8")
-    os.replace(tmp, path)
+    replace_file(tmp, path)
     return path

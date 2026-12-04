@@ -14,7 +14,6 @@ out of step with the engine.
 
 from __future__ import annotations
 
-import os
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Optional, Sequence
@@ -23,6 +22,7 @@ import pandas as pd
 import xlsxwriter
 
 from . import diagnostics
+from .persistence import replace_file
 from .naming import specimen_names
 from .timefmt import local_time
 from .schema import (
@@ -518,7 +518,7 @@ def write_workbook(payloads: Sequence[dict], path: str | Path, lang: str = "en")
     _write_traceability(book, f, payloads, lang)
 
     book.close()
-    os.replace(tmp, path)
+    replace_file(tmp, path)
     return path
 
 
@@ -835,7 +835,7 @@ def write_csv(
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".partial")
     cycles_dataframe(payloads, with_specimen=with_specimen, lang=lang).to_csv(tmp, index=False)
-    os.replace(tmp, path)
+    replace_file(tmp, path)
     return path
 
 

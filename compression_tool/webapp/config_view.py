@@ -99,6 +99,9 @@ _T = {
     "reanalyze_all_skipped": {"en": "Skipped (original file not archived): {names}",
         "de": "Übersprungen (Originaldatei nicht archiviert): {names}"},
     "reanalyze_all_failed": {"en": "Failed: {name}: {why}", "de": "Fehlgeschlagen: {name}: {why}"},
+    "reports_locked": {"en": "Saved, but the Excel or dashboard of '{material}' could not be updated: {why}. Close that file, then go to Config → Exports and click Rebuild now.", "de": "Gespeichert, aber Excel oder Dashboard von „{material}“ konnten nicht aktualisiert werden: {why}. Diese Datei schließen, dann unter Konfiguration → Exporte auf „Jetzt neu erstellen“ klicken."},
+    "rebuild_locked": {"en": "Could not rebuild: {why}. Close the file (for example in Excel) and try again.",
+        "de": "Neu erstellen nicht möglich: {why}. Die Datei schließen (zum Beispiel in Excel) und erneut versuchen."},
     "delete_run_heading": {"en": "Delete this run", "de": "Diesen Lauf löschen"},
     "delete_run_caption": {
         "en": "Removes this one saved import and its specimens, for example a wrong or "
@@ -157,7 +160,11 @@ def render(ws: Workspace) -> None:
     st.header(L("header"))
     st.caption(L("subtitle"))
     for msg in st.session_state.pop("cfg_flash", []):
-        st.success(msg)
+        # A plain string is a result; ("warning", text) is a note to act on.
+        if isinstance(msg, tuple):
+            st.warning(msg[1])
+        else:
+            st.success(msg)
 
     manifests = sorted(ws.processed.glob("*/run.json")) if ws.processed.exists() else []
 
@@ -219,7 +226,7 @@ def _render_delete_run(ws: Workspace, run_dir: Path, L) -> None:
             if out["material_removed"]:
                 flash.append(L("delete_run_material_gone", material=out["material"]))
             if out["files_left"]:
-                flash.append(L("delete_run_locked", n=out["files_left"], run=run_dir.name))
+                flash.append(("warning", L("delete_run_locked", n=out["files_left"], run=run_dir.name)))
             elif not out["folder_removed"]:
                 flash.append(L("delete_run_empty_folder", run=run_dir.name))
             st.session_state["cfg_flash"] = flash
@@ -323,10 +330,16 @@ def _render_exports(ws: Workspace, manifest: dict, L) -> None:
         else:
             st.caption(L("not_built_material"))
         if st.button(L("rebuild_now"), icon=":material/refresh:", key="rebuild_material_export"):
-            result = with_utm_animation(
-                L("rebuilding"), lambda: export_material(ws, material)
-            )
-            if result["xlsx"]:
+            try:
+                result = with_utm_animation(
+                    L("rebuilding"), lambda: export_material(ws, material)
+                )
+            except PermissionError as exc:
+                st.error(L("rebuild_locked", why=exc))
+                result = None
+            if result is None:
+                pass
+            elif result["xlsx"]:
                 st.success(L("rebuilt_material", material=material))
             else:
                 st.warning(L("no_indexed_material", material=material))
@@ -389,13 +402,15 @@ def _run_date(run_dir: Path) -> datetime | None:
     return datetime.strptime(m.group(1), "%Y-%m-%d") if m else None
 
 
-def reanalyze_all(ws: Workspace) -> tuple[int, list[str], list[tuple[str, str]]]:
+def reanalyze_all(ws: Workspace) -> tuple[int, list[str], list[tuple[str, str]], list[tuple[str, str]]]:
     """Re-run every saved run from its archived originals, with the settings
     it was saved with and on its own date, so each run is rewritten in its
     own folder (same sources, same settings, same day = same run; see
     persistence.resolve_run_dir). Returns (runs done, runs skipped for
-    lack of an archived original, runs that failed with the reason)."""
-    done, skipped, failed = 0, [], []
+    lack of an archived original, runs that failed with the reason, and
+    materials whose Excel/dashboard could not be refreshed because the file
+    was open -- the run itself is re-analysed in that case)."""
+    done, skipped, failed, locked = 0, [], [], []
     for manifest_path in sorted(ws.processed.glob("*/run.json")):
         run_dir = manifest_path.parent
         try:
@@ -413,9 +428,11 @@ def reanalyze_all(ws: Workspace) -> tuple[int, list[str], list[tuple[str, str]]]
             )
             _prune_stale_specimens(ws, result)
             done += 1
+            if result.export_problem:
+                locked.append((result.material, result.export_problem))
         except Exception as exc:  # one broken run must not stop the rest
             failed.append((run_dir.name, str(exc)))
-    return done, skipped, failed
+    return done, skipped, failed, locked
 
 
 def _render_administration(ws: Workspace, L) -> None:
@@ -427,7 +444,7 @@ def _render_administration(ws: Workspace, L) -> None:
             L("reanalyze_all_button"), icon=":material/refresh:", key="reanalyze_all_btn",
             disabled=not confirm,
         ):
-            done, skipped, failed = with_utm_animation(
+            done, skipped, failed, locked = with_utm_animation(
                 L("reanalyzing"), lambda: reanalyze_all(ws),
             )
             st.success(L("reanalyze_all_done", n=done))
@@ -435,6 +452,8 @@ def _render_administration(ws: Workspace, L) -> None:
                 st.warning(L("reanalyze_all_skipped", names=", ".join(skipped)))
             for name, why in failed:
                 st.error(L("reanalyze_all_failed", name=name, why=why))
+            for material, why in dict(locked).items():
+                st.warning(L("reports_locked", material=material, why=why))
     with st.container(border=True, key="card_index"):
         st.markdown(f"##### {L('index_heading')}")
         st.caption(L("index_caption"))
@@ -637,7 +656,9 @@ def _render_reanalyze(ws: Workspace, manifest: dict, L, run_dir: Path | None = N
         # folder), at the top of the page.
         st.session_state["cfg_flash"] = [
             L("reanalyzed_success", run_dir=Path(result.run_dir).name, n=len(result.specimens)),
-            *(L("skipped_warning", name=name, why=why) for name, why in result.skipped),
+            *(("warning", L("skipped_warning", name=name, why=why)) for name, why in result.skipped),
+            *([("warning", L("reports_locked", material=result.material, why=result.export_problem))]
+              if result.export_problem else []),
         ]
         st.session_state.pop("cfg_run", None)
         st.rerun()

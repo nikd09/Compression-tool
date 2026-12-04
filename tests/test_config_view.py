@@ -225,7 +225,7 @@ def test_reanalyze_all_rewrites_every_run_in_its_own_folder(workspace, single_fi
     n_before = len(knowledge_base.list_specimens(conn))
     conn.close()
 
-    done, skipped, failed = reanalyze_all(ws)
+    done, skipped, failed, locked = reanalyze_all(ws)
 
     assert (done, skipped, failed) == (2, [], [])
     assert sorted(p.parent.name for p in ws.processed.glob("*/run.json")) == folders_before
