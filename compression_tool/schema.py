@@ -838,12 +838,16 @@ def specimen_description_de(field: "Field") -> str:
 # Keep both in sync if this set or order ever changes again. (The Excel
 # Statistics/cross-specimen sheet that used to need the same treatment was
 # removed entirely -- see excel_export.write_workbook.)
+# Order of importance for someone judging a material: how stiff, how far it
+# goes, what stays, how it moves during the hold, then the per-step detail
+# (relative-band stiffness) and the energy. Every chart and property table
+# (Results page, Compare, both Excel files, CSV) follows this order.
 HEADLINE_CYCLE_BLOCKS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Stiffness_common_MPa_per_mm", ("Stiffness_common_MPa_per_mm",)),
-    ("Stiffness_relative_MPa_per_mm", ("Stiffness_relative_MPa_per_mm",)),
     ("MaxDisp_mm", ("MaxDisp_mm",)),
     ("PermDef_cumulative_mm", ("PermDef_cumulative_mm",)),
     ("Creep_during_hold_mm", ("Creep_during_hold_mm",)),
+    ("Stiffness_relative_MPa_per_mm", ("Stiffness_relative_MPa_per_mm",)),
     ("Energy_dissipated_MPa_mm", ("Energy_dissipated_MPa_mm",)),
 )
 

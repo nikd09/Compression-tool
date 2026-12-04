@@ -438,10 +438,6 @@ def summary_pairs(payload: dict, lang: str = "en") -> list[tuple[str, Any]]:
         vals = [c.get(key) for c in cycles if c.get(key) is not None]
         return vals[-1] if vals else None
 
-    def total_present(key: str) -> Optional[float]:
-        vals = [c.get(key) for c in cycles if c.get(key) is not None]
-        return sum(vals) if vals else None
-
     pairs.append(("", ""))
     pairs.append((_t("test_summary", lang), ""))
     pairs.append((_t("total_permdef_mm", lang), last_present("PermDef_cumulative_mm")))
@@ -451,7 +447,6 @@ def summary_pairs(payload: dict, lang: str = "en") -> list[tuple[str, Any]]:
     # along with Peak stress and Hysteresis loss as user-facing fields
     # (fields that are no longer shown) -- both derived straight from those two columns
     # and had no purpose left once the fields themselves were gone.
-    pairs.append((_t("total_hold_disp", lang), total_present("Creep_during_hold_mm")))
     # Warnings are NOT appended here: with more than one specimen they would
     # repeat the same paragraph once per column. _write_summary() writes them
     # once, below the per-specimen fields, via diagnostics.distinct().
@@ -691,8 +686,7 @@ def _write_dictionary(book, f, payloads: Sequence[dict], lang: str = "en") -> No
         sheet.write(r, 1, field.unit or "-", f["unit"])
         sheet.write(r, 2, _field_desc(field, lang), f["wrap"])
         r += 1
-    for key, unit in (("total_permdef_mm", "mm"), ("total_permdef_pct", "%"),
-                      ("total_hold_disp", "mm")):
+    for key, unit in (("total_permdef_mm", "mm"), ("total_permdef_pct", "%")):
         sheet.write(r, 0, _t(key, lang).rsplit(" (", 1)[0], f["text"])
         sheet.write(r, 1, unit, f["unit"])
         sheet.write(r, 2, _SUMMARY_TOTAL_TEXT[key][lang], f["wrap"])
@@ -1054,10 +1048,10 @@ class _OneSheet:
 # from it entirely even before this change.
 STATS_COLUMNS: tuple[str, ...] = (
     "Stiffness_common_MPa_per_mm",
-    "Stiffness_relative_MPa_per_mm",
     "MaxDisp_mm",
     "PermDef_cumulative_mm",
     "Creep_during_hold_mm",
+    "Stiffness_relative_MPa_per_mm",
     "Energy_dissipated_MPa_mm",
     "PeakDisp_mm",
     "StressAtMaxDisp_MPa",

@@ -67,10 +67,10 @@ def test_cycle_headers_carry_units(tmp_path, single_payload):
         "Cycle",
         "Stress step (MPa)",
         "Stiffness (common band) (MPa/mm)",
-        "Stiffness (relative band) (MPa/mm)",
         "Maximum displacement (mm)",
         "Total deformation (mm)",
         "Creep at peak load (mm)",
+        "Stiffness (relative band) (MPa/mm)",
         "Energy dissipated (MPa*mm)",
     ]
     # Internal bookkeeping stays out of the user-facing table.

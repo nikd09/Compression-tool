@@ -87,10 +87,10 @@ def test_summary_table_shows_the_six_headline_metrics_per_group(
     assert names == [
         "Group", "n",
         "Stiffness (common band) (MPa/mm)",
-        "Stiffness (relative band) (MPa/mm)",
         "Maximum displacement (mm)",
         "Total deformation (mm)",
         "Creep at peak load (mm)",
+        "Stiffness (relative band) (MPa/mm)",
         "Energy dissipated (MPa*mm)",
     ]
     steps = {c.split(" @ ")[0]: c.split(" @ ")[1] for c in table.columns if " @ " in c}

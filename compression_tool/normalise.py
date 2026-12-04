@@ -26,10 +26,10 @@ from .schema import Column
 # (new key, source key, how, label EN, label DE, unit, number format)
 _SPEC = (
     ("Modulus_common_MPa", "Stiffness_common_MPa_per_mm", "x", "Modulus (common band)", "Modul (gemeinsames Fenster)", "MPa", "0"),
-    ("Modulus_relative_MPa", "Stiffness_relative_MPa_per_mm", "x", "Modulus (relative band)", "Modul (eigenes Fenster)", "MPa", "0"),
     ("MaxStrain_norm_pct", "MaxDisp_mm", "pct", "Maximum strain", "Maximale Dehnung", "% of h₀", "0.00"),
     ("PermDef_norm_pct", "PermDef_cumulative_mm", "pct", "Total deformation", "Gesamtverformung", "% of h₀", "0.00"),
     ("Creep_norm_pct", "Creep_during_hold_mm", "pct", "Creep at peak load", "Kriechweg am Spitzenwert", "% of h₀", "0.000"),
+    ("Modulus_relative_MPa", "Stiffness_relative_MPa_per_mm", "x", "Modulus (relative band)", "Modul (eigenes Fenster)", "MPa", "0"),
     ("Energy_norm_MJ_m3", "Energy_dissipated_MPa_mm", "div", "Energy dissipated per volume", "Dissipierte Energie je Volumen", "MJ/m³", "0.00"),
 )
 
