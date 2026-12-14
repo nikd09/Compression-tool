@@ -1073,7 +1073,7 @@ above. What is not built yet:
 
 - **Brand colours are placeholders.** `--brand` in the dashboard template and
   `primaryColor` in `.streamlit/config.toml` carry the palette's own blue.
-  Swapping in EQYO's accent is those two values; nothing else depends on them.
+  Swapping in another accent is those two values; nothing else depends on them.
 
 `ingest()` writes a `<specimen>.curve.json` sidecar beside every record -- the
 per-cycle stress-displacement points a chart needs, reduced with
