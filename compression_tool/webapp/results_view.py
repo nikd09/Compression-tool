@@ -4,6 +4,7 @@ grouped-bar dashboard against their real records and curve caches."""
 from __future__ import annotations
 
 import json
+import zlib
 from pathlib import Path
 
 import pandas as pd
@@ -108,10 +109,16 @@ def render(ws: Workspace) -> None:
     short_by_id = dict(zip(
         specimens["specimen_id"], specimen_names(specimens.to_dict("records"))))
     default = list(label_by_id)[:COMFORTABLE_SPECIMENS]
+    # Keyed by material and its specimen list, so switching material (or
+    # saving new specimens) starts from the default selection instead of
+    # keeping the previous material's IDs, which are dropped and leave the
+    # box empty.
+    options_key = zlib.crc32("|".join(map(str, label_by_id)).encode())
     chosen = st.multiselect(
         L("specimens", n=MAX_SPECIMENS),
         options=list(label_by_id),
         default=default,
+        key=f"res_specimens_{material}_{options_key}",
         format_func=lambda sid: short_by_id[sid],
         max_selections=MAX_SPECIMENS,
         help=L("specimens_help", n=MAX_SPECIMENS, c=COMFORTABLE_SPECIMENS),

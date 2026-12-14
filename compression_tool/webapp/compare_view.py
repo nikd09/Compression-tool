@@ -645,8 +645,10 @@ def render(ws: Workspace) -> None:
                 icon=":material/straighten:")
 
     options = normalised_columns() if normalised else _compare_columns(df)
+    # One key per basis: the two option lists differ, and a shared key kept
+    # showing the old label after switching.
     pos = st.selectbox(
-        L("metric_label"), list(range(len(options))), key="cmp_metric_pos",
+        L("metric_label"), list(range(len(options))), key=f"cmp_metric_pos_{int(normalised)}",
         format_func=lambda i: f"{_metric_label(options[i], lang)} ({options[i].unit})" if options[i].unit else _metric_label(options[i], lang),
     )
     metric = options[pos]
